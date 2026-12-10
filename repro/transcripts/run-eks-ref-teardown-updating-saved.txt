@@ -1,0 +1,26 @@
+
+== 22:51:25 Cluster tla-cluster, and Nodegroup tla-ng with clusterRef to it
+cluster.eks.services.k8s.aws/tla-cluster created
+nodegroup.eks.services.k8s.aws/tla-ng created
+KIND        NAME          FINALIZERS                                    SYNCED   REFS     AWS_STATUS   SAVED_REFS
+Cluster     tla-cluster   [finalizers.eks.services.k8s.aws/Cluster]     True     <none>   ACTIVE       <none>
+Nodegroup   tla-ng        [finalizers.eks.services.k8s.aws/Nodegroup]   True     True     ACTIVE       {"clusterName":"tla-cluster"}
+  AWS nodegroups of tla-cluster: tla-ng
+
+== 22:51:27 DescribeCluster reports UPDATING; a spec change starts a reconcile
+
+== 22:51:27 delete both CRs during the update (a teardown); then the update ends
+nodegroup.eks.services.k8s.aws "tla-ng" deleted
+cluster.eks.services.k8s.aws "tla-cluster" deleted
+KIND   NAME   FINALIZERS   SYNCED   REFS   AWS_STATUS   SAVED_REFS
+  AWS nodegroups of tla-cluster: 
+  AWS cluster: 
+
+== 22:52:34 AWS calls (proxy log, GET of the cluster left out)
+   1 22:51:25 GET /clusters/tla-cluster  404
+   1 22:51:25 GET /clusters/tla-cluster/node-groups/tla-ng  404
+   2 22:51:25 GET /clusters/tla-cluster/node-groups/tla-ng  200
+   1 22:51:27 GET /clusters/tla-cluster/node-groups/tla-ng  200
+   1 22:51:27 DELETE /clusters/tla-cluster/node-groups/tla-ng  200
+   1 22:51:27 DELETE /clusters/tla-cluster  200
+   1 22:51:57 GET /clusters/tla-cluster  404

@@ -199,7 +199,7 @@ EOF2
 
 eks_state() {
   kubectl -n tla-a get clusters.eks.services.k8s.aws,nodegroups.eks.services.k8s.aws \
-    -o custom-columns='KIND:.kind,NAME:.metadata.name,FINALIZERS:.metadata.finalizers,SYNCED:.status.conditions[?(@.type=="ACK.ResourceSynced")].status,REFS:.status.conditions[?(@.type=="ACK.ReferencesResolved")].status,AWS_STATUS:.status.status' 2>&1
+    -o custom-columns='KIND:.kind,NAME:.metadata.name,FINALIZERS:.metadata.finalizers,SYNCED:.status.conditions[?(@.type=="ACK.ResourceSynced")].status,REFS:.status.conditions[?(@.type=="ACK.ReferencesResolved")].status,AWS_STATUS:.status.status,SAVED_REFS:.metadata.annotations.services\.k8s\.aws/resolved-references' 2>&1
   echo "  AWS nodegroups of tla-cluster: $(aws --endpoint-url $MOTO eks list-nodegroups --cluster-name tla-cluster --query nodegroups --output text 2>&1 | head -1)"
 }
 

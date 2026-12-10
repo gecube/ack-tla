@@ -1,0 +1,27 @@
+
+== 22:49:55 Cluster tla-cluster, and Nodegroup tla-ng with clusterRef to it
+cluster.eks.services.k8s.aws/tla-cluster created
+nodegroup.eks.services.k8s.aws/tla-ng created
+KIND        NAME          FINALIZERS                                    SYNCED   REFS     AWS_STATUS   SAVED_REFS
+Cluster     tla-cluster   [finalizers.eks.services.k8s.aws/Cluster]     True     <none>   ACTIVE       <none>
+Nodegroup   tla-ng        [finalizers.eks.services.k8s.aws/Nodegroup]   True     True     ACTIVE       {"clusterName":"tla-cluster"}
+  AWS nodegroups of tla-cluster: tla-ng
+
+== 22:49:57 delete the Cluster CR (deletion policy retain: the cluster stays in AWS)
+cluster.eks.services.k8s.aws "tla-cluster" deleted
+KIND        NAME     FINALIZERS                                    SYNCED   REFS   AWS_STATUS   SAVED_REFS
+Nodegroup   tla-ng   [finalizers.eks.services.k8s.aws/Nodegroup]   True     True   ACTIVE       {"clusterName":"tla-cluster"}
+  AWS nodegroups of tla-cluster: tla-ng
+
+== 22:49:58 delete the Nodegroup CR
+nodegroup.eks.services.k8s.aws "tla-ng" deleted
+KIND   NAME   FINALIZERS   SYNCED   REFS   AWS_STATUS   SAVED_REFS
+  AWS nodegroups of tla-cluster: 
+
+== 22:50:02 AWS calls for the nodegroup and the cluster (proxy log)
+   1 22:49:55 GET /clusters/tla-cluster  404
+   4 22:49:56 GET /clusters/tla-cluster  200
+   1 22:49:56 GET /clusters/tla-cluster/node-groups/tla-ng  404
+   2 22:49:56 GET /clusters/tla-cluster/node-groups/tla-ng  200
+   1 22:49:58 GET /clusters/tla-cluster/node-groups/tla-ng  200
+   1 22:49:58 DELETE /clusters/tla-cluster/node-groups/tla-ng  200

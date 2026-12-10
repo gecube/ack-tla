@@ -168,13 +168,13 @@ References (eks-controller, `Cluster` and a `Nodegroup` with `clusterRef`;
 the proxy adds the cluster fields moto 5.2.6 does not return, and can report
 the cluster as `UPDATING`):
 
-| Scenario | main | runtime fix |
-|---|---|---|
-| `eks-ref-control`: delete the Nodegroup CR | DeleteNodegroup | the same |
-| `eks-ref-updating`: delete it while the cluster is `UPDATING` | no AWS call, the CR is gone, the nodegroup stays; still there after the update ends | the CR waits with `ACK.ReferencesResolved=Unknown`; deleted once the cluster is `ACTIVE` |
-| `eks-ref-retain`: delete the Cluster CR with policy `retain`, then the Nodegroup CR | the nodegroup stays | the same |
-| `eks-ref-together`, `eks-ref-cluster-first`: delete both | both deleted (the Cluster CR stays `Synced=True` while it waits for the nodegroup) | the same |
-| `eks-ref-teardown-updating`: delete both while the cluster is `UPDATING` | the nodegroup stays, the Cluster CR waits for it for good | both CRs wait for each other |
+| Scenario | main | wait only | saved values (the branch) |
+|---|---|---|---|
+| `eks-ref-control`: delete the Nodegroup CR | DeleteNodegroup | the same | the same |
+| `eks-ref-updating`: delete it while the cluster is `UPDATING` | no AWS call, the CR is gone, the nodegroup stays; still there after the update ends | the CR waits with `ACK.ReferencesResolved=Unknown`; deleted once the cluster is `ACTIVE` | DeleteNodegroup at once |
+| `eks-ref-retain`: delete the Cluster CR with policy `retain`, then the Nodegroup CR | the nodegroup stays | the same | DeleteNodegroup |
+| `eks-ref-together`, `eks-ref-cluster-first`: delete both | both deleted (the Cluster CR stays `Synced=True` while it waits for the nodegroup) | the same | the same |
+| `eks-ref-teardown-updating`: delete both while the cluster is `UPDATING` | the nodegroup stays, the Cluster CR waits for it for good | both CRs wait for each other | both deleted |
 
 What the model missed: the Create hook of iam Role returns a requeue on
 success (`templates/hooks/role/sdk_create_post_set_output.go.tpl`), so
@@ -245,14 +245,20 @@ show for iam Role; the other three resources were not measured.
    | Delete path gets the field | Nodegroup (cluster waits for it) | Parent CR deleted, retain | Cascade, runtime#229 |
    |---|---|---|---|
    | main | leak | leak | leak |
-   | wait while the referenced CR exists but does not resolve (runtime branch `fix-delete-unresolved-references`) | deadlock: the cluster and its nodegroup deleted during an upgrade wait for each other | leak | ok |
+   | wait while the referenced CR exists but does not resolve | deadlock: the cluster and its nodegroup deleted during an upgrade wait for each other | leak | ok |
    | and, on delete, take the field from the referenced CR's spec whatever its conditions (code-generator) | ok | leak | ok |
-   | the value the last successful Sync resolved, kept on the child CR | ok | ok | ok |
+   | the value the last successful Sync resolved, kept on the child CR (gecube/runtime branch `fix-delete-unresolved-references`) | ok | ok | ok |
 
    The deadlock is not only in the model: the runtime sets conditions only
-   in `Sync` (`reconciler.go:655`), so a Cluster CR deleted while it is
+   in `Sync` (`reconciler.go:642`), so a Cluster CR deleted while it is
    `Synced=False` stays so. On main the same teardown leaks the nodegroup,
    and the cluster's delete then waits for it for good.
+
+   The branch keeps the fields a successful resolution filled in a
+   `services.k8s.aws/resolved-references` annotation (a JSON merge patch of
+   the spec) and merges them in on delete when the references do not
+   resolve. A CR that has no annotation yet, because it has not been synced
+   since the upgrade, waits while the referenced CR exists.
 
 Checked and found nothing:
 

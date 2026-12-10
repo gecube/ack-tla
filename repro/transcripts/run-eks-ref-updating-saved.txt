@@ -1,0 +1,31 @@
+
+== 22:49:29 Cluster tla-cluster, and Nodegroup tla-ng with clusterRef to it
+cluster.eks.services.k8s.aws/tla-cluster created
+nodegroup.eks.services.k8s.aws/tla-ng created
+KIND        NAME          FINALIZERS                                    SYNCED   REFS     AWS_STATUS   SAVED_REFS
+Cluster     tla-cluster   [finalizers.eks.services.k8s.aws/Cluster]     True     <none>   ACTIVE       <none>
+Nodegroup   tla-ng        [finalizers.eks.services.k8s.aws/Nodegroup]   True     True     ACTIVE       {"clusterName":"tla-cluster"}
+  AWS nodegroups of tla-cluster: tla-ng
+
+== 22:49:31 DescribeCluster reports UPDATING, as during a version upgrade; a spec change starts a reconcile
+KIND        NAME          FINALIZERS                                    SYNCED   REFS     AWS_STATUS   SAVED_REFS
+Cluster     tla-cluster   [finalizers.eks.services.k8s.aws/Cluster]     False    <none>   UPDATING     <none>
+Nodegroup   tla-ng        [finalizers.eks.services.k8s.aws/Nodegroup]   True     True     ACTIVE       {"clusterName":"tla-cluster"}
+  AWS nodegroups of tla-cluster: tla-ng
+
+== 22:49:32 delete the Nodegroup CR while the cluster is UPDATING
+nodegroup.eks.services.k8s.aws "tla-ng" deleted
+KIND      NAME          FINALIZERS                                  SYNCED   REFS     AWS_STATUS   SAVED_REFS
+Cluster   tla-cluster   [finalizers.eks.services.k8s.aws/Cluster]   False    <none>   UPDATING     <none>
+  AWS nodegroups of tla-cluster: 
+
+== 22:49:43 the update ends: DescribeCluster reports ACTIVE again
+KIND      NAME          FINALIZERS                                  SYNCED   REFS     AWS_STATUS   SAVED_REFS
+Cluster   tla-cluster   [finalizers.eks.services.k8s.aws/Cluster]   False    <none>   UPDATING     <none>
+  AWS nodegroups of tla-cluster: 
+
+== 22:49:44 AWS calls for the nodegroup (proxy log)
+   1 22:49:29 GET /clusters/tla-cluster/node-groups/tla-ng  404
+   2 22:49:29 GET /clusters/tla-cluster/node-groups/tla-ng  200
+   1 22:49:32 GET /clusters/tla-cluster/node-groups/tla-ng  200
+   1 22:49:32 DELETE /clusters/tla-cluster/node-groups/tla-ng  200

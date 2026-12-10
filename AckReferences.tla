@@ -12,14 +12,15 @@
 
    DeleteResolve, how the delete path gets the referenced field:
    "main"     as above;
-   "fix"      runtime branch fix-delete-unresolved-references: wait while
+   "fix"      wait while
               the referenced CR exists but cannot be resolved; a referenced
               CR that is gone is ignored as before;
    "fix-spec" "fix", and on delete the generated resolver takes the field
               from the referenced CR whatever its conditions (a
               code-generator change);
    "saved"    the delete path uses the value the last successful Sync
-              resolved, kept on the child CR (a runtime change).
+              resolved, kept on the child CR (gecube/runtime branch
+              fix-delete-unresolved-references).
 
    P is the parent (Cluster), C the child (Nodegroup). The parent's own
    delete either waits while it has children (InUse: EKS DeleteCluster
