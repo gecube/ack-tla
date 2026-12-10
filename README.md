@@ -314,6 +314,8 @@ replication instance and two endpoints).
    deleted nodegroup `DELETING` for 60 s): on main no nodegroup exists at
    the end of any of the four scenarios; with the branch, the first three
    create it once the old one is gone, and the fourth ends as on main.
+   Reported in https://github.com/aws-controllers-k8s/community/issues/3238,
+   test PR aws-controllers-k8s/runtime#299.
 7. **A FieldExport exports another controller's resource with the same Kind
    and name.** When a source resource changes, `GetFieldExportsForResource`
    (`field_export_reconciler.go:413-446`) picks the FieldExports in its
@@ -324,7 +326,9 @@ replication instance and two endpoints).
    the ecs `Cluster`'s ARN once an ecs `Cluster` with the same name existed,
    and the ConfigMap flipped on every event of either
    (`fieldexport-cross`). Runtime branch `fix-fieldexport-group` compares
-   the group; with it the ecs controller wrote nothing.
+   the group; with it the ecs controller wrote nothing. Reported in
+   https://github.com/aws-controllers-k8s/community/issues/3239, test PR
+   aws-controllers-k8s/runtime#300.
 8. **lambda `Version`: a lost PublishVersion response ends in a terminal
    error.** The read needs `status.version`; the next Create lists the
    versions, PublishVersion returns the one already published, and the
