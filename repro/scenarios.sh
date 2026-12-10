@@ -7,7 +7,7 @@
 #                                eks-ref-cluster-first eks-ref-teardown-updating
 #                                eks-recreate-plain eks-recreate-adopt
 #                                eks-recreate-rename eks-recreate-rename-adopt
-#                                fieldexport-cross)
+#                                fieldexport-cross lambda-version-control lambda-version-lost)
 #   LAG=2 ./scenarios.sh lag    (seconds a new resource stays invisible)
 #   BIN=bin/iam-controller-v1.13.1 ./scenarios.sh ...
 set -u
@@ -440,5 +440,64 @@ EOF2
   eks_clean
   aws --endpoint-url $MOTO ecs delete-cluster --cluster tla-cluster >/dev/null 2>&1
 }
+
+
+# lambda Version: the response to PublishVersion is lost on all three SDK
+# attempts (the version is published). The read needs status.version
+# (version/sdk.go sdkFind), so the next reconcile calls Create again.
+LAMBDA_BIN=${LAMBDA_BIN:-$(ls $R/bin/lambda-controller-* 2>/dev/null | head -1)}
+# Lambda calls moto 5.2.6 does not implement, answered as Lambda does when the
+# version has no such configuration.
+LAMBDA_ANSWERS='{"action":"GET /2019-09-30/functions/tla-fn/provisioned-concurrency","status":404,"body":{"__type":"ProvisionedConcurrencyConfigNotFoundException","message":"No Provisioned Concurrency Config found for this function"}},{"action":"GET /2019-09-25/functions/tla-fn/event-invoke-config","status":404,"body":{"__type":"ResourceNotFoundException","message":"The function does not have an event invoke config."}}'
+
+lambda_version() { # MODE: control | lost
+  local BIN=$LAMBDA_BIN RECONCILE=Function,Version mode=$1 n=tla-fn
+  for o in $(kubectl -n tla-a get versions.lambda.services.k8s.aws,functions.lambda.services.k8s.aws -o name 2>/dev/null); do
+    kubectl -n tla-a patch $o --type=merge -p '{"metadata":{"finalizers":null}}' >/dev/null 2>&1
+  done
+  kubectl delete ns tla-a --ignore-not-found --wait=true >/dev/null 2>&1
+  aws --endpoint-url $MOTO lambda delete-function --function-name $n >/dev/null 2>&1
+  aws --endpoint-url $MOTO iam create-role --role-name tla-lambda --assume-role-policy-document '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}' >/dev/null 2>&1
+  rules "{\"answer\":[$LAMBDA_ANSWERS]}"
+  begin lambda-version-$mode
+  kubectl create ns tla-a --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+  local zip=$(python3 -c 'import io,zipfile,base64;b=io.BytesIO();z=zipfile.ZipFile(b,"w");z.writestr("index.py","def handler(e,c):\n    return 1\n");z.close();print(base64.b64encode(b.getvalue()).decode())')
+  say "Function $n"
+  kubectl apply -f - <<EOF2
+apiVersion: lambda.services.k8s.aws/v1alpha1
+kind: Function
+metadata: {name: $n, namespace: tla-a}
+spec:
+  name: $n
+  role: arn:aws:iam::123456789012:role/tla-lambda
+  runtime: python3.12
+  handler: index.handler
+  packageType: Zip
+  code: {zipFile: $zip}
+EOF2
+  until_ok "kubectl -n tla-a get functions.lambda.services.k8s.aws $n -o jsonpath='{.status.conditions[?(@.type==\"ACK.ResourceSynced\")].status}' | grep -q True" 120
+  if [ $mode = lost ]; then
+    say "the response to PublishVersion is lost, on all three SDK attempts"
+    rules "{\"answer\":[$LAMBDA_ANSWERS],\"lose\":[{\"action\":\"POST /2015-03-31/functions/$n/versions\",\"times\":3}]}"
+  fi
+  say "Version tla-v1 of $n"
+  kubectl apply -f - <<EOF2
+apiVersion: lambda.services.k8s.aws/v1alpha1
+kind: Version
+metadata: {name: tla-v1, namespace: tla-a}
+spec: {functionName: $n, description: v1}
+EOF2
+  sleep 30
+  kubectl -n tla-a get versions.lambda.services.k8s.aws tla-v1 -o jsonpath='  finalizers={.metadata.finalizers} status.version={.status.version}{"\n"}{range .status.conditions[*]}  {.type}={.status} {.message}{"\n"}{end}'
+  echo "  AWS versions of $n: $(aws --endpoint-url $MOTO lambda list-versions-by-function --function-name $n --query 'Versions[].Version' --output text)"
+  say "delete the Version CR"
+  kubectl -n tla-a delete versions.lambda.services.k8s.aws tla-v1 --wait=true --timeout=60s
+  echo "  AWS versions of $n: $(aws --endpoint-url $MOTO lambda list-versions-by-function --function-name $n --query 'Versions[].Version' --output text)"
+  say "AWS calls for the versions (proxy log)"
+  tail -n +$((MARK+1)) $R/out/proxy.log | grep -E "functions/$n/versions|functions/$n/configuration|functions/$n " | uniq -c | tail -20
+  stop_controller
+}
+lambda_version_control() { lambda_version control; }
+lambda_version_lost() { lambda_version lost; }
 
 for s in "$@"; do "${s//-/_}"; done

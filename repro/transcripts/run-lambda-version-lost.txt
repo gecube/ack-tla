@@ -1,0 +1,27 @@
+
+== 00:14:31 Function tla-fn
+function.lambda.services.k8s.aws/tla-fn created
+
+== 00:14:31 the response to PublishVersion is lost, on all three SDK attempts
+
+== 00:14:31 Version tla-v1 of tla-fn
+version.lambda.services.k8s.aws/tla-v1 created
+  finalizers=["finalizers.lambda.services.k8s.aws/Version"] status.version=
+  ACK.Terminal=True No changes were made to $LATEST since publishing last version, so no version was published.
+  ACK.ResourceSynced=False Resource not synced
+  Ready=False No changes were made to $LATEST since publishing last version, so no version was published.
+  AWS versions of tla-fn: $LATEST	1
+
+== 00:15:02 delete the Version CR
+version.lambda.services.k8s.aws "tla-v1" deleted
+  AWS versions of tla-fn: $LATEST	1
+
+== 00:15:03 AWS calls for the versions (proxy log)
+   1 00:14:31 GET /2015-03-31/functions/tla-fn  404
+   4 00:14:31 GET /2015-03-31/functions/tla-fn  200
+   1 00:14:31 GET /2015-03-31/functions/tla-fn/versions  200
+   1 00:14:31 POST /2015-03-31/functions/tla-fn/versions  201 LOST RESPONSE
+   1 00:14:32 POST /2015-03-31/functions/tla-fn/versions  201 LOST RESPONSE
+   1 00:14:35 POST /2015-03-31/functions/tla-fn/versions  201 LOST RESPONSE
+   1 00:14:35 GET /2015-03-31/functions/tla-fn/versions  200
+   1 00:14:35 POST /2015-03-31/functions/tla-fn/versions  201

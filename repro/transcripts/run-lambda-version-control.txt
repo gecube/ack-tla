@@ -1,0 +1,23 @@
+
+== 00:13:46 Function tla-fn
+function.lambda.services.k8s.aws/tla-fn created
+
+== 00:13:46 Version tla-v1 of tla-fn
+version.lambda.services.k8s.aws/tla-v1 created
+  finalizers=["finalizers.lambda.services.k8s.aws/Version"] status.version=1
+  ACK.ResourceSynced=True Resource synced successfully
+  Ready=True Resource synced successfully
+  AWS versions of tla-fn: $LATEST	1
+
+== 00:14:17 delete the Version CR
+version.lambda.services.k8s.aws "tla-v1" deleted
+  AWS versions of tla-fn: $LATEST
+
+== 00:14:18 AWS calls for the versions (proxy log)
+   1 00:13:46 GET /2015-03-31/functions/tla-fn  404
+   4 00:13:46 GET /2015-03-31/functions/tla-fn  200
+   1 00:13:47 GET /2015-03-31/functions/tla-fn/versions  200
+   1 00:13:47 POST /2015-03-31/functions/tla-fn/versions  201
+   2 00:13:47 GET /2015-03-31/functions/tla-fn/configuration  200
+   1 00:14:17 GET /2015-03-31/functions/tla-fn/configuration  200
+   1 00:14:17 DELETE /2015-03-31/functions/tla-fn  204

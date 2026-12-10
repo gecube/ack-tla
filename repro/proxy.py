@@ -35,6 +35,9 @@ ghost: an asynchronous delete. For `seconds` after a successful `delete`,
                "seconds": 60, "merge": {"nodegroup": {"status": "DELETING"}},
                "create_status": 409,
                "create_body": {"__type": "ResourceInUseException", "message": "..."}}}
+answer: calls moto does not implement, answered by the proxy:
+    {"answer": [{"action": "GET /2019-09-30/functions/f/provisioned-concurrency",
+                 "status": 404, "body": {"__type": "ProvisionedConcurrencyConfigNotFoundException"}}]}
 action: the Action of a query-protocol call (IAM, STS), or "METHOD /path"
   for a REST call (EKS, Lambda, ...).
 match: a substring of the request body; times: how many calls a rule
@@ -134,6 +137,10 @@ class H(http.server.BaseHTTPRequestHandler):
                 log(action, name, "DROP")
                 return self.reset()
             lose = applies("lose", action, text)
+            for a in r.get("answer", []):
+                if a["action"] == action:
+                    log(action, name, "ANSWERED %d" % a["status"])
+                    return self.answer(a["status"], a["body"], a["body"].get("__type"))
             g = r.get("ghost")
             if g and time.time() < state["ghost_until"]:
                 left = state["ghost_until"] - time.time()

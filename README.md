@@ -330,11 +330,19 @@ replication instance and two endpoints).
    https://github.com/aws-controllers-k8s/community/issues/3239, test PR
    aws-controllers-k8s/runtime#300.
 8. **lambda `Version`: a lost PublishVersion response ends in a terminal
-   error.** The read needs `status.version`; the next Create lists the
-   versions, PublishVersion returns the one already published, and the
-   controller reports "No changes were made to $LATEST" as terminal
-   (lambda-controller `pkg/resource/version/sdk.go:436-476`). Read in the
-   code, not run.
+   error and an orphaned version.** The read needs `status.version`
+   (lambda-controller `pkg/resource/version/sdk.go:65-67`); the next Create
+   lists the versions, PublishVersion returns the one already published,
+   and the controller reports "No changes were made to $LATEST" as terminal
+   (`sdk.go:436-476`). On kind with lambda-controller at main (9d16eda,
+   `lambda-version-lost`): the proxy loses the response to all three SDK
+   attempts of PublishVersion, version 1 is published; the next reconcile
+   ends `ACK.Terminal` with no `status.version`, and deleting the CR
+   removes the finalizer without a delete, so version 1 stays. One lost
+   attempt is not enough: the SDK's retry gets version 1 back within the
+   same Create, before the comparison. The proxy answers the two Lambda
+   calls moto 5.2.6 does not implement (provisioned concurrency and event
+   invoke config) with Lambda's not-found errors.
 
 Checked and found nothing:
 
