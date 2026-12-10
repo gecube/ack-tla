@@ -1,0 +1,18 @@
+
+== 23:43:00 eks Cluster tla-cluster, and a FieldExport of its ARN to ConfigMap tla-cm
+cluster.eks.services.k8s.aws/tla-cluster created
+fieldexport.services.k8s.aws/tla-fe created
+  tla-cm cluster-arn: arn:aws:eks:us-east-1:123456789012:cluster/tla-cluster
+
+== 23:43:01 an ecs Cluster with the same name in the same namespace
+cluster.ecs.services.k8s.aws/tla-cluster created
+  tla-cm cluster-arn: arn:aws:ecs:us-east-1:123456789012:cluster/tla-cluster
+
+== 23:43:02 a tag change on the eks Cluster (an eks event)
+  tla-cm cluster-arn: arn:aws:eks:us-east-1:123456789012:cluster/tla-cluster
+
+== 23:43:02 a tag change on the ecs Cluster (an ecs event)
+  tla-cm cluster-arn: arn:aws:ecs:us-east-1:123456789012:cluster/tla-cluster
+  writes to tla-cm: eks controller 4, ecs controller 2
+./scenarios.sh: line 443: syntax error near unexpected token `done'
+./scenarios.sh: line 443: `  done'

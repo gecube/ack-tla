@@ -1,0 +1,18 @@
+
+== 23:55:01 eks Cluster tla-cluster, and a FieldExport of its ARN to ConfigMap tla-cm
+cluster.eks.services.k8s.aws/tla-cluster created
+fieldexport.services.k8s.aws/tla-fe created
+  tla-cm cluster-arn: arn:aws:eks:us-east-1:123456789012:cluster/tla-cluster
+
+== 23:55:02 an ecs Cluster with the same name in the same namespace
+cluster.ecs.services.k8s.aws/tla-cluster created
+  timeout: kubectl -n tla-a get configmap tla-cm -o jsonpath='{.data.cluster-arn}' | grep -q arn:aws:ecs
+  tla-cm cluster-arn: arn:aws:eks:us-east-1:123456789012:cluster/tla-cluster
+
+== 23:56:38 a tag change on the eks Cluster (an eks event)
+  tla-cm cluster-arn: arn:aws:eks:us-east-1:123456789012:cluster/tla-cluster
+
+== 23:56:38 a tag change on the ecs Cluster (an ecs event)
+  timeout: kubectl -n tla-a get configmap tla-cm -o jsonpath='{.data.cluster-arn}' | grep -q arn:aws:ecs
+  tla-cm cluster-arn: arn:aws:eks:us-east-1:123456789012:cluster/tla-cluster
+  writes to tla-cm: eks controller 4, ecs controller 0

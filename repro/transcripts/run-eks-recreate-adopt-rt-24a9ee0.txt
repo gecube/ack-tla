@@ -1,0 +1,50 @@
+
+== 23:19:46 Cluster tla-cluster and Nodegroup tla-ng
+cluster.eks.services.k8s.aws/tla-cluster created
+nodegroup.eks.services.k8s.aws/tla-ng created
+KIND        NAME          FINALIZERS                                    SYNCED   REFS     AWS_STATUS   SAVED_REFS
+Cluster     tla-cluster   [finalizers.eks.services.k8s.aws/Cluster]     True     <none>   ACTIVE       <none>
+Nodegroup   tla-ng        [finalizers.eks.services.k8s.aws/Nodegroup]   True     True     ACTIVE       <none>
+  AWS nodegroups of tla-cluster: tla-ng
+
+== 23:19:48 delete the Nodegroup CR; EKS keeps the nodegroup DELETING for 60 s
+nodegroup.eks.services.k8s.aws "tla-ng" deleted
+
+== 23:19:48 apply it again right away (adopt)
+nodegroup.eks.services.k8s.aws/tla-ng created
+  finalizers=["finalizers.eks.services.k8s.aws/Nodegroup"] adopted=true
+  ACK.ReferencesResolved=True 
+  ACK.ResourceSynced=False Nodegroup is currently being deleted
+  ACK.Recoverable=True nodegroup in 'DELETING' state, cannot be modified or deleted
+  Ready=False nodegroup in 'DELETING' state, cannot be modified or deleted
+
+== 23:20:03 EKS deletes the old nodegroup 60 s after DeleteNodegroup; wait 150 s
+  finalizers=["finalizers.eks.services.k8s.aws/Nodegroup"] adopted=true
+  ACK.ReferencesResolved=True 
+  ACK.Recoverable=True adopted resource not found
+  ACK.ResourceSynced=Unknown Unable to determine if desired resource state matches latest observed state
+  Ready=False adopted resource not found
+KIND        NAME          FINALIZERS                                    SYNCED    REFS     AWS_STATUS   SAVED_REFS
+Cluster     tla-cluster   [finalizers.eks.services.k8s.aws/Cluster]     True      <none>   ACTIVE       <none>
+Nodegroup   tla-ng        [finalizers.eks.services.k8s.aws/Nodegroup]   Unknown   True     DELETING     <none>
+  AWS nodegroups of tla-cluster: 
+
+== 23:22:35 AWS calls for the nodegroup (proxy log)
+   1 23:19:46 GET /clusters/tla-cluster/node-groups/tla-ng  404
+   1 23:19:46 POST /clusters/tla-cluster/node-groups  200
+   2 23:19:46 GET /clusters/tla-cluster/node-groups/tla-ng  200
+   1 23:19:48 GET /clusters/tla-cluster/node-groups/tla-ng  200
+   1 23:19:48 DELETE /clusters/tla-cluster/node-groups/tla-ng  200
+   2 23:19:48 GET /clusters/tla-cluster/node-groups/tla-ng  GHOST {"nodegroup": {"status": "DELETING"}}, 60s more
+   1 23:20:18 GET /clusters/tla-cluster/node-groups/tla-ng  GHOST {"nodegroup": {"status": "DELETING"}}, 30s more
+   6 23:20:48 GET /clusters/tla-cluster/node-groups/tla-ng  404
+   2 23:20:49 GET /clusters/tla-cluster/node-groups/tla-ng  404
+   1 23:20:50 GET /clusters/tla-cluster/node-groups/tla-ng  404
+   1 23:20:51 GET /clusters/tla-cluster/node-groups/tla-ng  404
+   1 23:20:54 GET /clusters/tla-cluster/node-groups/tla-ng  404
+   1 23:20:59 GET /clusters/tla-cluster/node-groups/tla-ng  404
+   1 23:21:09 GET /clusters/tla-cluster/node-groups/tla-ng  404
+   1 23:21:30 GET /clusters/tla-cluster/node-groups/tla-ng  404
+   1 23:22:11 GET /clusters/tla-cluster/node-groups/tla-ng  404
+./scenarios.sh: line 377: syntax error near unexpected token `}'
+./scenarios.sh: line 377: `name-adopt; }'

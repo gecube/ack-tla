@@ -1,0 +1,38 @@
+
+== 23:25:52 Cluster tla-cluster and Nodegroup tla-ng
+cluster.eks.services.k8s.aws/tla-cluster created
+nodegroup.eks.services.k8s.aws/tla-ng created
+KIND        NAME          FINALIZERS                                    SYNCED   REFS     AWS_STATUS   SAVED_REFS
+Cluster     tla-cluster   [finalizers.eks.services.k8s.aws/Cluster]     True     <none>   ACTIVE       <none>
+Nodegroup   tla-ng        [finalizers.eks.services.k8s.aws/Nodegroup]   True     True     ACTIVE       <none>
+  AWS nodegroups of tla-cluster: tla-ng
+
+== 23:25:54 rename: apply CR tla-ng-renamed with the same nodegroup name (services.k8s.aws/adoption-policy: adopt-or-create), then delete CR tla-ng
+nodegroup.eks.services.k8s.aws/tla-ng-renamed created
+  finalizers=["finalizers.eks.services.k8s.aws/Nodegroup"] adopted=true
+  ACK.ReferencesResolved=True 
+  ACK.ResourceSynced=True 
+  Ready=True 
+nodegroup.eks.services.k8s.aws "tla-ng" deleted
+  finalizers=["finalizers.eks.services.k8s.aws/Nodegroup"] adopted=true
+  ACK.ReferencesResolved=True 
+  ACK.ResourceSynced=True 
+  Ready=True 
+
+== 23:26:14 EKS deletes the old nodegroup 60 s after DeleteNodegroup; wait 150 s
+  finalizers=["finalizers.eks.services.k8s.aws/Nodegroup"] adopted=true
+  ACK.ReferencesResolved=True 
+  ACK.ResourceSynced=True 
+  Ready=True 
+KIND        NAME             FINALIZERS                                    SYNCED   REFS     AWS_STATUS   SAVED_REFS
+Cluster     tla-cluster      [finalizers.eks.services.k8s.aws/Cluster]     True     <none>   ACTIVE       <none>
+Nodegroup   tla-ng-renamed   [finalizers.eks.services.k8s.aws/Nodegroup]   True     True     ACTIVE       <none>
+  AWS nodegroups of tla-cluster: 
+
+== 23:28:46 AWS calls for the nodegroup (proxy log)
+   1 23:25:52 GET /clusters/tla-cluster/node-groups/tla-ng  404
+   1 23:25:52 POST /clusters/tla-cluster/node-groups  200
+   2 23:25:52 GET /clusters/tla-cluster/node-groups/tla-ng  200
+   2 23:25:54 GET /clusters/tla-cluster/node-groups/tla-ng  200
+   1 23:25:59 GET /clusters/tla-cluster/node-groups/tla-ng  200
+   1 23:25:59 DELETE /clusters/tla-cluster/node-groups/tla-ng  200

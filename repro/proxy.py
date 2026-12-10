@@ -24,6 +24,17 @@ rewrite: in the response to `action`, replace the regular expression `re`
   Or, with "merge" instead of "re" and "to", merge a JSON object into a
   JSON response, e.g. fields the service returns and moto does not:
     {"action": "GET /clusters/c1", "merge": {"cluster": {"deletionProtection": false}}}
+ghost: an asynchronous delete. For `seconds` after a successful `delete`,
+  `read` returns the last body moto gave it with `merge` applied (e.g. a
+  DELETING status), and `create`, when its body contains `match`, gets
+  `create_status` with `create_body`, as from a service that still has the
+  resource:
+    {"ghost": {"delete": "DELETE /clusters/c/node-groups/ng",
+               "read": "GET /clusters/c/node-groups/ng",
+               "create": "POST /clusters/c/node-groups", "match": "\"ng\"",
+               "seconds": 60, "merge": {"nodegroup": {"status": "DELETING"}},
+               "create_status": 409,
+               "create_body": {"__type": "ResourceInUseException", "message": "..."}}}
 action: the Action of a query-protocol call (IAM, STS), or "METHOD /path"
   for a REST call (EKS, Lambda, ...).
 match: a substring of the request body; times: how many calls a rule
@@ -45,7 +56,7 @@ import urllib.request
 
 PORT, MOTO, RULES = int(sys.argv[1]), sys.argv[2], sys.argv[3]
 lock = threading.Lock()
-state = {"mtime": None, "rules": {}, "used": {}, "created": {}}
+state = {"mtime": None, "rules": {}, "used": {}, "created": {}, "ghost_body": None, "ghost_until": 0}
 
 NOT_FOUND = ('<ErrorResponse xmlns="https://iam.amazonaws.com/doc/2010-05-08/">'
              '<Error><Type>Sender</Type><Code>NoSuchEntity</Code>'
@@ -100,6 +111,16 @@ class H(http.server.BaseHTTPRequestHandler):
         self.close_connection = True
         self.connection.close()
 
+    def answer(self, status, obj, error_type=None):
+        data = json.dumps(obj).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        if error_type:
+            self.send_header("X-Amzn-ErrorType", error_type)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
     def handle_any(self):
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         text = body.decode("utf-8", "replace")
@@ -113,6 +134,15 @@ class H(http.server.BaseHTTPRequestHandler):
                 log(action, name, "DROP")
                 return self.reset()
             lose = applies("lose", action, text)
+            g = r.get("ghost")
+            if g and time.time() < state["ghost_until"]:
+                left = state["ghost_until"] - time.time()
+                if action == g["read"] and state["ghost_body"]:
+                    log(action, name, "GHOST %s, %.0fs more" % (json.dumps(g["merge"]), left))
+                    return self.answer(200, merge(json.loads(state["ghost_body"]), g["merge"]))
+                if action == g["create"] and g.get("match", "") in text:
+                    log(action, name, "GHOST %d, %.0fs more" % (g["create_status"], left))
+                    return self.answer(g["create_status"], g["create_body"], g["create_body"].get("__type"))
             if hide and action == hide["read"]:
                 key = form.get(hide["key"], [""])[0]
                 until = state["created"].get(key, 0)
@@ -145,6 +175,11 @@ class H(http.server.BaseHTTPRequestHandler):
                     action += " REWRITTEN"
                 data = new
         with lock:
+            g = rules().get("ghost")
+            if g and status == 200 and action == g["read"]:
+                state["ghost_body"] = data
+            if g and status == 200 and action == g["delete"]:
+                state["ghost_until"] = time.time() + g["seconds"]
             if hide and action == hide["action"] and status == 200:
                 key = form.get(hide["key"], [""])[0]
                 state["created"][key] = time.time() + hide["seconds"]

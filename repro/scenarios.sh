@@ -4,7 +4,10 @@
 #
 #   ./scenarios.sh SCENARIO...  (control takeover-foreign takeover-cr lag user-lag lost
 #                                eks-ref-control eks-ref-updating eks-ref-retain eks-ref-together
-#                                eks-ref-cluster-first eks-ref-teardown-updating)
+#                                eks-ref-cluster-first eks-ref-teardown-updating
+#                                eks-recreate-plain eks-recreate-adopt
+#                                eks-recreate-rename eks-recreate-rename-adopt
+#                                fieldexport-cross)
 #   LAG=2 ./scenarios.sh lag    (seconds a new resource stays invisible)
 #   BIN=bin/iam-controller-v1.13.1 ./scenarios.sh ...
 set -u
@@ -301,5 +304,141 @@ eks_ref_retain() { eks_ref retain; }
 eks_ref_together() { eks_ref together; }
 eks_ref_cluster_first() { eks_ref cluster-first; }
 eks_ref_teardown_updating() { eks_ref teardown-updating; }
+
+
+# An asynchronous delete: EKS keeps a deleted nodegroup in DELETING for
+# minutes, and the controller removes the finalizer as soon as AWS accepts
+# DeleteNodegroup. The proxy keeps the nodegroup readable as DELETING, and
+# refuses CreateNodegroup with ResourceInUseException, for GHOST seconds.
+GHOST=${GHOST:-60}
+ghost_rules() {
+  rules "{\"rewrite\":[$EKS_FIELDS],\"ghost\":{\"delete\":\"DELETE /clusters/tla-cluster/node-groups/tla-ng\",\"read\":\"GET /clusters/tla-cluster/node-groups/tla-ng\",\"create\":\"POST /clusters/tla-cluster/node-groups\",\"match\":\"\\\"tla-ng\\\"\",\"seconds\":$GHOST,\"merge\":{\"nodegroup\":{\"status\":\"DELETING\"}},\"create_status\":409,\"create_body\":{\"__type\":\"ResourceInUseException\",\"message\":\"NodeGroup already exists with name tla-ng and cluster name tla-cluster\"}}}"
+}
+
+ng_apply() { # ANNOTATIONS [CR_NAME]
+  kubectl apply -f - <<EOF2
+apiVersion: eks.services.k8s.aws/v1alpha1
+kind: Nodegroup
+metadata: {name: ${2:-tla-ng}, namespace: tla-a, annotations: {$1}}
+spec:
+  name: tla-ng
+  clusterRef: {from: {name: tla-cluster}}
+  nodeRole: arn:aws:iam::123456789012:role/tla-node
+  subnets: [subnet-0a]
+  scalingConfig: {minSize: 1, maxSize: 3, desiredSize: 2}
+EOF2
+}
+
+ng_conditions() { # [CR_NAME]
+  kubectl -n tla-a get nodegroups.eks.services.k8s.aws ${1:-tla-ng} -o jsonpath='  finalizers={.metadata.finalizers} adopted={.metadata.annotations.services\.k8s\.aws/adopted}{"\n"}{range .status.conditions[*]}  {.type}={.status} {.message}{"\n"}{end}' 2>&1
+}
+
+eks_recreate() { # MODE: plain | adopt | rename | rename-adopt
+  local BIN=$EKS_BIN RECONCILE=Cluster,Nodegroup FEATURE_GATES=ResourceAdoption=true mode=$1
+  local ann='' cr=tla-ng
+  case $mode in *adopt) ann='services.k8s.aws/adoption-policy: adopt-or-create' ;; esac
+  case $mode in rename*) cr=tla-ng-renamed ;; esac
+  eks_clean
+  begin eks-recreate-$mode
+  ghost_rules
+  say "Cluster tla-cluster and Nodegroup tla-ng"
+  eks_apply ''
+  until_ok "kubectl -n tla-a get nodegroups.eks.services.k8s.aws tla-ng -o jsonpath='{.status.conditions[?(@.type==\"ACK.ResourceSynced\")].status}' | grep -q True" 120
+  eks_state
+  case $mode in
+  rename*)
+    say "rename: apply CR $cr with the same nodegroup name ($ann), then delete CR tla-ng"
+    ng_apply "$ann" $cr
+    sleep 5
+    ng_conditions $cr
+    kubectl -n tla-a delete nodegroups.eks.services.k8s.aws tla-ng --wait=true --timeout=60s ;;
+  *)
+    say "delete the Nodegroup CR; EKS keeps the nodegroup DELETING for $GHOST s"
+    kubectl -n tla-a delete nodegroups.eks.services.k8s.aws tla-ng --wait=true --timeout=60s
+    say "apply it again right away ($mode)"
+    ng_apply "$ann" ;;
+  esac
+  sleep 15
+  ng_conditions $cr
+  say "EKS deletes the old nodegroup $GHOST s after DeleteNodegroup; wait $((GHOST + 90)) s"
+  sleep $((GHOST + 90))
+  ng_conditions $cr
+  eks_state
+  say "AWS calls for the nodegroup (proxy log)"
+  tail -n +$((MARK+1)) $R/out/proxy.log | grep -E 'tla-ng|POST /clusters/tla-cluster/node-groups' | uniq -c | tail -20
+  stop_controller
+  eks_clean
+}
+eks_recreate_plain() { eks_recreate plain; }
+eks_recreate_adopt() { eks_recreate adopt; }
+eks_recreate_rename() { eks_recreate rename; }
+eks_recreate_rename_adopt() { eks_recreate rename-adopt; }
+
+
+# FieldExport: a source CR's event re-exports every FieldExport in its
+# namespace whose source has the same Kind and name, whatever the API group
+# (field_export_reconciler.go GetFieldExportsForResource). eks and ecs both
+# have a Kind Cluster.
+ECS_BIN=${ECS_BIN:-$(ls $R/bin/ecs-controller-* 2>/dev/null | head -1)}
+
+cm_value() { kubectl -n tla-a get configmap tla-cm -o jsonpath='{.data.cluster-arn}'; echo; }
+
+fieldexport_cross() {
+  local BIN=$EKS_BIN RECONCILE=Cluster
+  eks_clean
+  aws --endpoint-url $MOTO ecs delete-cluster --cluster tla-cluster >/dev/null 2>&1
+  begin fieldexport-cross
+  PIDFILE=$R/out/ecs.pid PORT_BASE=18090 BIN=$ECS_BIN start_controller $R/out/fieldexport-cross-ecs.log
+  rules "{\"rewrite\":[$EKS_FIELDS]}"
+  kubectl create ns tla-a --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+  kubectl -n tla-a create configmap tla-cm >/dev/null
+  say "eks Cluster tla-cluster, and a FieldExport of its ARN to ConfigMap tla-cm"
+  kubectl apply -f - <<EOF2
+apiVersion: eks.services.k8s.aws/v1alpha1
+kind: Cluster
+metadata: {name: tla-cluster, namespace: tla-a}
+spec:
+  name: tla-cluster
+  roleARN: arn:aws:iam::123456789012:role/tla-eks
+  resourcesVPCConfig: {subnetIDs: [subnet-0a, subnet-0b]}
+---
+apiVersion: services.k8s.aws/v1alpha1
+kind: FieldExport
+metadata: {name: tla-fe, namespace: tla-a}
+spec:
+  from:
+    resource: {group: eks.services.k8s.aws, kind: Cluster, name: tla-cluster}
+    path: .status.ackResourceMetadata.arn
+  to: {kind: configmap, name: tla-cm, key: cluster-arn}
+EOF2
+  until_ok "kubectl -n tla-a get configmap tla-cm -o jsonpath='{.data.cluster-arn}' | grep -q arn:aws:eks" 120
+  echo "  tla-cm cluster-arn: $(cm_value)"
+  say "an ecs Cluster with the same name in the same namespace"
+  kubectl apply -f - <<EOF2
+apiVersion: ecs.services.k8s.aws/v1alpha1
+kind: Cluster
+metadata: {name: tla-cluster, namespace: tla-a}
+spec: {name: tla-cluster}
+EOF2
+  until_ok "kubectl -n tla-a get configmap tla-cm -o jsonpath='{.data.cluster-arn}' | grep -q arn:aws:ecs" 90
+  echo "  tla-cm cluster-arn: $(cm_value)"
+  kubectl -n tla-a get fieldexports.services.k8s.aws tla-fe -o jsonpath='{range .status.conditions[*]}  {.type}={.status} {.message}{"\n"}{end}'
+  say "a tag change on the eks Cluster (an eks event)"
+  kubectl -n tla-a patch clusters.eks.services.k8s.aws tla-cluster --type=merge -p '{"spec":{"tags":{"tla":"1"}}}' >/dev/null
+  until_ok "kubectl -n tla-a get configmap tla-cm -o jsonpath='{.data.cluster-arn}' | grep -q arn:aws:eks" 90
+  echo "  tla-cm cluster-arn: $(cm_value)"
+  say "a tag change on the ecs Cluster (an ecs event)"
+  kubectl -n tla-a patch clusters.ecs.services.k8s.aws tla-cluster --type=merge -p '{"spec":{"tags":[{"key":"tla","value":"1"}]}}' >/dev/null
+  until_ok "kubectl -n tla-a get configmap tla-cm -o jsonpath='{.data.cluster-arn}' | grep -q arn:aws:ecs" 90
+  echo "  tla-cm cluster-arn: $(cm_value)"
+  echo "  writes to tla-cm: eks controller $(grep -c 'patched target config map' $LOG), ecs controller $(grep -c 'patched target config map' $R/out/fieldexport-cross-ecs.log)"
+  stop_controller
+  kill $(cat $R/out/ecs.pid) 2>/dev/null
+  for o in clusters.ecs.services.k8s.aws/tla-cluster fieldexports.services.k8s.aws/tla-fe; do
+    kubectl -n tla-a patch $o --type=merge -p '{"metadata":{"finalizers":null}}' >/dev/null 2>&1
+  done
+  eks_clean
+  aws --endpoint-url $MOTO ecs delete-cluster --cluster tla-cluster >/dev/null 2>&1
+}
 
 for s in "$@"; do "${s//-/_}"; done

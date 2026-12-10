@@ -17,7 +17,11 @@ The class is what AckReconcile.tla calls IdKind and Token:
   DUPLICATE = accepts: "generated"). Resources without a token member on
   Create were not in that audit: "id?" means the uniqueness is not known.
 
-usage: python3 set/classify.py WORKDIR VERDICTS_PY > set/classes.md
+usage: python3 set/classify.py WORKDIR VERDICTS_PY [VERDICTS_PY...] > set/classes.md
+
+set/verdicts_id.py adds verdicts in the same format for the 79 resources the
+#3177 audit did not cover (no token, or a new token per call); SAFE there
+means that AWS documents the Create call as idempotent on its input.
 WORKDIR is the one 1_fetch_controllers.sh and 2_find_tokens.py wrote to.
 """
 import collections
@@ -28,7 +32,7 @@ import os
 import re
 import sys
 
-W, VERDICTS = sys.argv[1], sys.argv[2]
+W, VERDICTS = sys.argv[1], sys.argv[2:]
 REF = re.compile(r'r\.ko\.((?:Spec|Status)\.\w+(?:\.\w+)*)|r\.Identifiers\(\)\.ARN\(\)')
 
 
@@ -45,10 +49,14 @@ def norm(s):
 
 
 def load_verdicts():
-    spec = importlib.util.spec_from_file_location('verdicts', VERDICTS)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return {(r[0], norm(r[1])): r[6] for r in mod.R}
+    out = {}
+    for i, path in enumerate(VERDICTS):
+        spec = importlib.util.spec_from_file_location(f'verdicts{i}', path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        for r in mod.R:
+            out.setdefault((r[0], norm(r[1])), r[6])
+    return out
 
 
 def token_class(rows):
@@ -111,6 +119,8 @@ def main():
             cls = 'named-id'
         elif verdict == 'DUPLICATE':
             cls = 'gen/' + tok
+        elif verdict == 'SAFE':
+            cls = 'id/idempotent'
         else:
             cls = 'id?/' + tok
         out.append(dict(controller=ctrl, resource=res, lookup=lookup, fields=refs,

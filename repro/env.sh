@@ -56,11 +56,11 @@ until_ok() {
 
 start_controller() { # LOG
   "$BIN" --aws-region us-east-1 --aws-endpoint-url $PROXY --aws-identity-endpoint-url $PROXY \
-    --allow-unsafe-aws-endpoint-urls --reconcile-resources ${RECONCILE:-Role,User} --log-level debug \
+    --allow-unsafe-aws-endpoint-urls --reconcile-resources ${RECONCILE:-Role,User} ${FEATURE_GATES:+--feature-gates=$FEATURE_GATES} --log-level debug \
     --enable-development-logging \
-    --metrics-addr 127.0.0.1:18080 --healthz-addr 127.0.0.1:18081 \
-    --webhook-server-addr 127.0.0.1:19433 > "$1" 2>&1 &
-  echo $! > $R/out/controller.pid
+    --metrics-addr 127.0.0.1:${PORT_BASE:-18080} --healthz-addr 127.0.0.1:$((${PORT_BASE:-18080} + 1)) \
+    --webhook-server-addr 127.0.0.1:$((${PORT_BASE:-18080} + 2)) > "$1" 2>&1 &
+  echo $! > ${PIDFILE:-$R/out/controller.pid}
   until_ok "grep -q 'Starting workers' '$1'" 60 && echo "  controller up: $(basename $BIN)"
 }
 stop_controller() { kill "$(cat $R/out/controller.pid)" 2>/dev/null; sleep 2; }

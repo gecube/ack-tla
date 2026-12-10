@@ -110,18 +110,32 @@ with a generated `sdkCreate` in 74 controllers.
 | Class | Resources | ReadOne finds it by | Create token |
 |---|---|---|---|
 | name | 129 | a name in the spec | any |
-| always | 41 | custom code (ReadOne always calls AWS); mostly by name, to be read by hand | any |
-| named-id | 19 | an id from the status; the service refuses a second resource with the same name (STUCK in #3177) | none or per call |
-| gen/call | 20 | an id from the status; nothing unique (DUPLICATE in #3177) | new per call |
-| gen/none | 6 | same | none |
+| always | 41 | custom code (ReadOne always calls AWS); read by hand in `set/manual_lookup.md` | any |
+| named-id | 44 | an id from the status; the service refuses a second resource with the same name (STUCK) | none or per call |
+| gen/call | 21 | an id from the status; nothing unique (DUPLICATE) | new per call |
+| gen/none | 20 | same | none |
 | gen/uid | 4 | same | the CR UID |
-| id?/none | 64 | an id from the status; whether the name is unique is not known (not in #3177, which covered resources with a token member only) | none |
-| id?/call | 15 | same (UNKNOWN in #3177) | new per call |
+| id/idempotent | 4 | an id from the status; AWS documents Create as idempotent on its input | none |
+| id?/none | 22 | an id from the status; the AWS documentation does not say whether the name is unique | none |
+| id?/call | 13 | same | new per call |
+
+The verdicts (STUCK, DUPLICATE, ...) come from the #3177 audit
+(`verdicts.py` in its first comment) and, for the 79 resources it did not
+cover because their Create has no token member, from `set/verdicts_id.py`,
+in the same format: each verdict quotes the AWS API Reference or a user
+guide, fetched on 2026-12-10. Where both have a row, the #3177 one is used.
+`gen/none` means one connection reset is enough for a duplicate: the Go SDK
+sends Create again after a reset (`lost` row below).
 
 14 resources run hook code in `sdkFind` before the required-fields check
-(marked `(hook)`). It can find the resource another way: iam `Policy`
-derives the ARN from the name since aws-controllers-k8s/iam-controller#210,
-so it behaves like `name`.
+(marked `(hook)`). `set/manual_lookup.md` reads them and the 41 `always`
+ones by hand: 28 find the resource by spec fields, 18 by an id from the
+status, 5 by both, 2 otherwise. Among the status ones, 5 still get the
+resource back (a UID token, or a Create that AWS documents as idempotent),
+and 13 lose it after a lost Create response. iam `Policy` derives the ARN
+from the name (aws-controllers-k8s/iam-controller#210) only for a CR
+without the finalizer, so after a lost response it ends in
+`EntityAlreadyExists`, which is terminal.
 
 ## Results
 
@@ -186,10 +200,14 @@ Role, elbv2 TargetGroup (with targets or attributes), route53 HostedZone
 `set/classes.md` marks them `(requeue)`.
 
 The lag runs show what the controller does if reads lag. IAM did not lag
-on a real AWS account: `repro/iam_lag.py` created 50 roles and 50 users,
+on a real AWS account: `repro/read_lag.py` created 50 roles and 50 users,
 and the GetRole or GetUser sent right after each Create found every one of
-them (`repro/transcripts/iam-lag-*.txt`). So the `(requeue)` gap does not
-show for iam Role; the other three resources were not measured.
+them (`repro/transcripts/read-lag-*.txt`). Nor did the reads of two other
+`(requeue)` resources: DescribeTargetGroups by name found each of 30 new
+target groups, and GetHostedZone each of 20 new private hosted zones, on the
+first read (`repro/transcripts/read-lag-*.txt`). So the `(requeue)` gap does
+not show for these three; dms ReplicationTask was not measured (it needs a
+replication instance and two endpoints).
 
 ## Findings
 
@@ -261,10 +279,65 @@ show for iam Role; the other three resources were not measured.
    since the upgrade, waits while the referenced CR exists.
    Reported in https://github.com/aws-controllers-k8s/community/issues/3237.
 
+6. **A CR applied again while AWS still deletes the old resource gets
+   stuck.** The controller removes the finalizer once AWS accepts the
+   delete; EKS keeps a deleted nodegroup `DELETING` for minutes (RDS, too,
+   does not wait). A CR with the same AWS name applied in that window (the
+   same CR again, or a rename in git, which Argo CD applies before it
+   prunes the old one) finds the old resource:
+   - without adoption annotations it gets `ACK.Terminal` "Resource already
+     exists", which is not requeued (`reconciler.go:1965`): no nodegroup
+     until the resync, 10 h by default, though the old one is gone in
+     minutes;
+   - with `adopt-or-create` it adopts the resource, and once it is gone
+     every reconcile says "adopted resource not found" and creates nothing
+     (`reconciler.go:735`);
+   - a rename with `adopt-or-create` adopts the old CR's resource while it
+     is still active (#3149), stays `Synced=True` after the old CR deletes
+     it, and is not requeued, since it is synced.
+
+   `AckRecreate.tla` (`./check-recreate.sh`) compares fixes; the kind run of
+   the last case corrected the model, which first had a synced CR
+   reconciled again:
+
+   | Fix | same name | same name, adopt-or-create | rename | rename, adopt-or-create |
+   |---|---|---|---|---|
+   | main | stuck | stuck | stuck | stuck |
+   | requeue "Resource already exists" after a minute | ok | stuck | ok | stuck |
+   | adopt-or-create creates when its adopted resource is gone | stuck | ok | stuck | stuck |
+   | both (runtime branch `fix-recreate-after-async-delete`) | ok | ok | ok | stuck |
+   | both, and no adoption of a resource another CR manages (#3149) | ok | ok | ok | ok |
+   | the controller reports a deleting resource as not found | ok | ok | stuck | stuck |
+   | runtime#229 (the old CR waits for the delete) | ok | ok | stuck | stuck |
+
+   On kind with eks-controller (`eks-recreate-*`, the proxy keeps the
+   deleted nodegroup `DELETING` for 60 s): on main no nodegroup exists at
+   the end of any of the four scenarios; with the branch, the first three
+   create it once the old one is gone, and the fourth ends as on main.
+7. **A FieldExport exports another controller's resource with the same Kind
+   and name.** When a source resource changes, `GetFieldExportsForResource`
+   (`field_export_reconciler.go:413-446`) picks the FieldExports in its
+   namespace by Kind and name, not by API group. 27 Kinds exist in more
+   than one controller (`Cluster` in eks, ecs, kafka, memorydb, redshift
+   and dsql; `Stage` in apigateway and apigatewayv2; `DBInstance` in rds
+   and documentdb). On kind, a FieldExport of an eks `Cluster`'s ARN got
+   the ecs `Cluster`'s ARN once an ecs `Cluster` with the same name existed,
+   and the ConfigMap flipped on every event of either
+   (`fieldexport-cross`). Runtime branch `fix-fieldexport-group` compares
+   the group; with it the ecs controller wrote nothing.
+8. **lambda `Version`: a lost PublishVersion response ends in a terminal
+   error.** The read needs `status.version`; the next Create lists the
+   versions, PublishVersion returns the one already published, and the
+   controller reports "No changes were made to $LATEST" as terminal
+   (lambda-controller `pkg/resource/version/sdk.go:436-476`). Read in the
+   code, not run.
+
 Checked and found nothing:
 
 - The CR is read with the APIReader (`reconciler.go:1892`), so the stale
   cache read that broke kustomize-controller does not happen here.
+- Adoption interrupted by a crash, and CARM or an IAMRoleSelector on
+  delete: the same mechanisms as #3136 and #3146.
 - `--lazy-bind-reconcilers` (aws-controllers-k8s/runtime#240): with
   controller-runtime v0.23.0, `RESTMapping` reloads `/apis/<group>/<version>`
   on every NoMatch, so a CRD installed later is found, also in a group that

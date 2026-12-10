@@ -1,0 +1,21 @@
+  0 misses= 0 found_after=    178 ms
+  1 misses= 0 found_after=    156 ms
+  2 misses= 0 found_after=    177 ms
+  3 misses= 0 found_after=    156 ms
+  4 misses= 0 found_after=    158 ms
+  5 misses= 0 found_after=    160 ms
+  6 misses= 0 found_after=    162 ms
+  7 misses= 0 found_after=    158 ms
+  8 misses= 0 found_after=    174 ms
+  9 misses= 0 found_after=    174 ms
+ 10 misses= 0 found_after=    160 ms
+ 11 misses= 0 found_after=    158 ms
+ 12 misses= 0 found_after=    182 ms
+ 13 misses= 0 found_after=    148 ms
+ 14 misses= 0 found_after=    160 ms
+ 15 misses= 0 found_after=    160 ms
+ 16 misses= 0 found_after=    156 ms
+ 17 misses= 0 found_after=    160 ms
+ 18 misses= 0 found_after=    153 ms
+ 19 misses= 0 found_after=    160 ms
+hostedzone: 20 creates, 0 with at least one NoSuchEntity, 0 NoSuchEntity in all, slowest found after 182 ms

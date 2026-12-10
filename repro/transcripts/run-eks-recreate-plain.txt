@@ -1,0 +1,38 @@
+
+== 23:06:53 Cluster tla-cluster and Nodegroup tla-ng
+cluster.eks.services.k8s.aws/tla-cluster created
+nodegroup.eks.services.k8s.aws/tla-ng created
+KIND        NAME          FINALIZERS                                    SYNCED   REFS     AWS_STATUS   SAVED_REFS
+Cluster     tla-cluster   [finalizers.eks.services.k8s.aws/Cluster]     True     <none>   ACTIVE       <none>
+Nodegroup   tla-ng        [finalizers.eks.services.k8s.aws/Nodegroup]   True     True     ACTIVE       <none>
+  AWS nodegroups of tla-cluster: tla-ng
+
+== 23:06:55 delete the Nodegroup CR; EKS keeps the nodegroup DELETING for 60 s
+nodegroup.eks.services.k8s.aws "tla-ng" deleted
+
+== 23:06:56 apply it again right away (plain)
+nodegroup.eks.services.k8s.aws/tla-ng created
+  finalizers= adopted=
+  ACK.ReferencesResolved=True 
+  ACK.ResourceSynced=False 
+  ACK.Terminal=True Resource already exists
+  Ready=False Resource already exists
+
+== 23:07:11 the nodegroup is gone from EKS (60 s after the delete); wait 60 s more
+  finalizers= adopted=
+  ACK.ReferencesResolved=True 
+  ACK.ResourceSynced=False 
+  ACK.Terminal=True Resource already exists
+  Ready=False Resource already exists
+KIND        NAME          FINALIZERS                                  SYNCED   REFS     AWS_STATUS   SAVED_REFS
+Cluster     tla-cluster   [finalizers.eks.services.k8s.aws/Cluster]   True     <none>   ACTIVE       <none>
+Nodegroup   tla-ng        <none>                                      False    True     DELETING     <none>
+  AWS nodegroups of tla-cluster: 
+
+== 23:08:57 AWS calls for the nodegroup (proxy log)
+   1 23:06:53 GET /clusters/tla-cluster/node-groups/tla-ng  404
+   1 23:06:54 POST /clusters/tla-cluster/node-groups  200
+   2 23:06:54 GET /clusters/tla-cluster/node-groups/tla-ng  200
+   1 23:06:56 GET /clusters/tla-cluster/node-groups/tla-ng  200
+   1 23:06:56 DELETE /clusters/tla-cluster/node-groups/tla-ng  200
+   1 23:06:56 GET /clusters/tla-cluster/node-groups/tla-ng  GHOST {"nodegroup": {"status": "DELETING"}}, 60s more
