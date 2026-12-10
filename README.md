@@ -343,6 +343,7 @@ replication instance and two endpoints).
    same Create, before the comparison. The proxy answers the two Lambda
    calls moto 5.2.6 does not implement (provisioned concurrency and event
    invoke config) with Lambda's not-found errors.
+   Reported in https://github.com/aws-controllers-k8s/community/issues/3240.
 
 Checked and found nothing:
 
