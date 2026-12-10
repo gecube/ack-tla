@@ -1,0 +1,75 @@
+
+== 21:43:52 every CreateRole for tla-takeover fails with a connection reset (not an AWS API error)
+role.iam.services.k8s.aws/tla-takeover created
+finalizers=['finalizers.iam.services.k8s.aws/Role'] arn=None
+  ACK.Recoverable=True operation error IAM: CreateRole, exceeded maximum number of attempts, 3, https response error StatusCode: 0, RequestID: , request send failed, Post "http://127.
+  ACK.ResourceSynced=Unknown Unable to determine if desired resource state matches latest observed state
+  Ready=False operation error IAM: CreateRole, exceeded maximum number of attempts, 3, https response error StatusCode: 0, RequestID: , request send failed, Post "http://127.
+ aws: [ERROR]: An error occurred (NoSuchEntity) when calling the GetRole operation: Role tla-takeover not found 
+
+== 21:44:03 someone creates role tla-takeover outside ACK
+{ "Arn": "arn:aws:iam::123456789012:role/tla-takeover", "Description": "made outside ACK", "MaxSessionDuration": 3600, "Tags": [ { "Key": "owner", "Value": "someone-else" } ] } 
+  trust: lambda.amazonaws.com
+
+== 21:44:05 next reconciles of tla-a/tla-takeover
+finalizers=['finalizers.iam.services.k8s.aws/Role'] arn=arn:aws:iam::123456789012:role/tla-takeover
+  ACK.LateInitialized=True Late initialization successful
+  ACK.ResourceSynced=True Resource synced successfully
+  Ready=True Resource synced successfully
+{ "Arn": "arn:aws:iam::123456789012:role/tla-takeover", "Description": "from CR tla-a", "MaxSessionDuration": 7200, "Tags": [ { "Key": "owner", "Value": "tla-a" }, { "Key": "services.k8s.aws/controller-version", "Value": "iam-unknown" }, { "Key": "services.k8s.aws/namespace", "Value": "tla-a" } ] } 
+  trust: ec2.amazonaws.com
+
+== 21:44:21 delete CR tla-a/tla-takeover
+role.iam.services.k8s.aws "tla-takeover" deleted
+ aws: [ERROR]: An error occurred (NoSuchEntity) when calling the GetRole operation: Role tla-takeover not found 
+
+== 21:44:22 AWS calls for tla-takeover (proxy log)
+   1 21:43:52 GetRole tla-takeover 404
+   3 21:43:52 CreateRole tla-takeover DROP
+   1 21:43:52 GetRole tla-takeover 404
+   3 21:43:52 CreateRole tla-takeover DROP
+   1 21:43:52 GetRole tla-takeover 404
+   3 21:43:52 CreateRole tla-takeover DROP
+   1 21:43:52 GetRole tla-takeover 404
+   3 21:43:52 CreateRole tla-takeover DROP
+   1 21:43:52 GetRole tla-takeover 404
+   3 21:43:52 CreateRole tla-takeover DROP
+   1 21:43:52 GetRole tla-takeover 404
+   1 21:43:52 CreateRole tla-takeover DROP
+   2 21:43:53 CreateRole tla-takeover DROP
+   1 21:43:53 GetRole tla-takeover 404
+   3 21:43:53 CreateRole tla-takeover DROP
+   1 21:43:53 GetRole tla-takeover 404
+   3 21:43:53 CreateRole tla-takeover DROP
+   1 21:43:54 GetRole tla-takeover 404
+   3 21:43:54 CreateRole tla-takeover DROP
+   1 21:43:55 GetRole tla-takeover 404
+   3 21:43:55 CreateRole tla-takeover DROP
+   1 21:43:58 GetRole tla-takeover 404
+   3 21:43:58 CreateRole tla-takeover DROP
+   1 21:44:03 GetRole tla-takeover 404
+   3 21:44:03 CreateRole tla-takeover DROP
+   1 21:44:14 GetRole tla-takeover 200
+   1 21:44:14 ListAttachedRolePolicies tla-takeover 200
+   1 21:44:14 ListRolePolicies tla-takeover 200
+   1 21:44:14 ListRoleTags tla-takeover 200
+   1 21:44:14 TagRole tla-takeover 200
+   1 21:44:14 UpdateAssumeRolePolicy tla-takeover 200
+   1 21:44:14 UpdateRole tla-takeover 200
+   1 21:44:14 GetRole tla-takeover 200
+   1 21:44:14 ListAttachedRolePolicies tla-takeover 200
+   1 21:44:14 ListRolePolicies tla-takeover 200
+   1 21:44:14 ListRoleTags tla-takeover 200
+   1 21:44:14 GetRole tla-takeover 200
+   1 21:44:14 ListAttachedRolePolicies tla-takeover 200
+   1 21:44:14 ListRolePolicies tla-takeover 200
+   1 21:44:14 ListRoleTags tla-takeover 200
+   1 21:44:14 GetRole tla-takeover 200
+   1 21:44:14 ListAttachedRolePolicies tla-takeover 200
+   1 21:44:14 ListRolePolicies tla-takeover 200
+   1 21:44:14 ListRoleTags tla-takeover 200
+   1 21:44:21 GetRole tla-takeover 200
+   1 21:44:21 ListAttachedRolePolicies tla-takeover 200
+   1 21:44:21 ListRolePolicies tla-takeover 200
+   1 21:44:21 ListRoleTags tla-takeover 200
+   1 21:44:21 DeleteRole tla-takeover 200

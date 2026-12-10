@@ -1,0 +1,10 @@
+# TLC output
+out/
+jobs.redo
+*_TTrace_*.tla
+*_TTrace_*.bin
+states/
+repro/bin/
+cfg/m/
+jobs.txt
+repro/out/

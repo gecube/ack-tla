@@ -1,0 +1,45 @@
+
+== 21:53:32 GetUser does not see tla-user-lag for 15 s after CreateUser; no other fault
+user.iam.services.k8s.aws/tla-user-lag created
+finalizers=
+  ACK.Terminal=True Resource already exists
+  ACK.ResourceSynced=False Resource not synced
+  Ready=False Resource already exists
+arn:aws:iam::123456789012:user/tla-user-lag
+
+== 21:54:03 delete CR tla-a/tla-user-lag
+user.iam.services.k8s.aws "tla-user-lag" deleted
+arn:aws:iam::123456789012:user/tla-user-lag
+
+== 21:54:04 AWS calls for tla-user-lag (proxy log)
+   1 21:53:32 GetUser tla-user-lag 404
+   1 21:53:32 CreateUser tla-user-lag 200
+   2 21:53:32 GetUser tla-user-lag HIDDEN 15s more
+   1 21:53:33 GetUser tla-user-lag HIDDEN 15s more
+   1 21:53:34 GetUser tla-user-lag HIDDEN 14s more
+   1 21:53:35 GetUser tla-user-lag HIDDEN 12s more
+   1 21:53:37 GetUser tla-user-lag HIDDEN 10s more
+   2 21:53:40 GetUser tla-user-lag HIDDEN 7s more
+   1 21:53:40 CreateUser tla-user-lag 409
+   1 21:53:40 GetUser tla-user-lag HIDDEN 7s more
+   1 21:53:40 CreateUser tla-user-lag 409
+   1 21:53:40 GetUser tla-user-lag HIDDEN 7s more
+   1 21:53:40 CreateUser tla-user-lag 409
+   1 21:53:40 GetUser tla-user-lag HIDDEN 7s more
+   1 21:53:40 CreateUser tla-user-lag 409
+   1 21:53:40 GetUser tla-user-lag HIDDEN 7s more
+   1 21:53:40 CreateUser tla-user-lag 409
+   1 21:53:40 GetUser tla-user-lag HIDDEN 7s more
+   1 21:53:40 CreateUser tla-user-lag 409
+   1 21:53:41 GetUser tla-user-lag HIDDEN 6s more
+   1 21:53:41 CreateUser tla-user-lag 409
+   1 21:53:41 GetUser tla-user-lag HIDDEN 6s more
+   1 21:53:41 CreateUser tla-user-lag 409
+   1 21:53:43 GetUser tla-user-lag HIDDEN 4s more
+   1 21:53:43 CreateUser tla-user-lag 409
+   1 21:53:45 GetUser tla-user-lag HIDDEN 2s more
+   1 21:53:45 CreateUser tla-user-lag 409
+   1 21:53:50 GetUser tla-user-lag 200
+   1 21:53:51 ListAttachedUserPolicies tla-user-lag 200
+   1 21:53:51 ListUserPolicies tla-user-lag 200
+   1 21:53:51 ListUserTags tla-user-lag 200

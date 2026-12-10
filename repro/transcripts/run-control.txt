@@ -1,0 +1,21 @@
+
+== 21:43:20 role tla-control exists before the CR (#3149 control case)
+{ "Arn": "arn:aws:iam::123456789012:role/tla-control", "Description": "made outside ACK", "MaxSessionDuration": 3600, "Tags": [ { "Key": "owner", "Value": "someone-else" } ] } 
+
+== 21:43:21 CR tla-a/tla-control without adoption annotations
+role.iam.services.k8s.aws/tla-control created
+finalizers=None arn=arn:aws:iam::123456789012:role/tla-control
+  ACK.Terminal=True Resource already exists
+  ACK.ResourceSynced=False Resource not synced
+  Ready=False Resource already exists
+{ "Arn": "arn:aws:iam::123456789012:role/tla-control", "Description": "made outside ACK", "MaxSessionDuration": 3600, "Tags": [ { "Key": "owner", "Value": "someone-else" } ] } 
+
+== 21:43:37 delete the CR
+role.iam.services.k8s.aws "tla-control" deleted
+{ "Arn": "arn:aws:iam::123456789012:role/tla-control", "Description": "made outside ACK", "MaxSessionDuration": 3600, "Tags": [ { "Key": "owner", "Value": "someone-else" } ] } 
+
+== 21:43:38 AWS calls for tla-control (proxy log)
+   1 21:43:21 GetRole tla-control 200
+   1 21:43:21 ListAttachedRolePolicies tla-control 200
+   1 21:43:21 ListRolePolicies tla-control 200
+   1 21:43:21 ListRoleTags tla-control 200

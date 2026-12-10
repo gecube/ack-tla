@@ -1,0 +1,44 @@
+
+== 21:46:44 GetRole does not see tla-lag for 30 s after CreateRole; no other fault
+role.iam.services.k8s.aws/tla-lag created
+finalizers=None arn=arn:aws:iam::123456789012:role/tla-lag
+  ACK.Terminal=True Resource already exists
+  ACK.ResourceSynced=False Resource not synced
+  Ready=False Resource already exists
+{ "Arn": "arn:aws:iam::123456789012:role/tla-lag", "Description": "from CR tla-a", "MaxSessionDuration": 7200, "Tags": [ { "Key": "owner", "Value": "tla-a" }, { "Key": "services.k8s.aws/namespace", "Value": "tla-a" }, { "Key": "services.k8s.aws/controller-version", "Value": "iam-unknown" } ] } 
+
+== 21:47:30 delete CR tla-a/tla-lag
+role.iam.services.k8s.aws "tla-lag" deleted
+{ "Arn": "arn:aws:iam::123456789012:role/tla-lag", "Description": "from CR tla-a", "MaxSessionDuration": 7200, "Tags": [ { "Key": "owner", "Value": "tla-a" }, { "Key": "services.k8s.aws/namespace", "Value": "tla-a" }, { "Key": "services.k8s.aws/controller-version", "Value": "iam-unknown" } ] } 
+
+== 21:47:32 AWS calls for tla-lag (proxy log)
+   1 21:46:44 GetRole tla-lag 404
+   1 21:46:44 CreateRole tla-lag 200
+   1 21:46:44 GetRole tla-lag HIDDEN 30s more
+   1 21:46:44 CreateRole tla-lag 409
+   1 21:46:44 GetRole tla-lag HIDDEN 30s more
+   1 21:46:44 CreateRole tla-lag 409
+   1 21:46:44 GetRole tla-lag HIDDEN 30s more
+   1 21:46:44 CreateRole tla-lag 409
+   1 21:46:44 GetRole tla-lag HIDDEN 30s more
+   1 21:46:44 CreateRole tla-lag 409
+   1 21:46:44 GetRole tla-lag HIDDEN 30s more
+   1 21:46:44 CreateRole tla-lag 409
+   1 21:46:45 GetRole tla-lag HIDDEN 29s more
+   1 21:46:45 CreateRole tla-lag 409
+   1 21:46:45 GetRole tla-lag HIDDEN 29s more
+   1 21:46:45 CreateRole tla-lag 409
+   1 21:46:46 GetRole tla-lag HIDDEN 28s more
+   1 21:46:46 CreateRole tla-lag 409
+   1 21:46:47 GetRole tla-lag HIDDEN 27s more
+   1 21:46:47 CreateRole tla-lag 409
+   1 21:46:50 GetRole tla-lag HIDDEN 24s more
+   1 21:46:50 CreateRole tla-lag 409
+   1 21:46:55 GetRole tla-lag HIDDEN 19s more
+   1 21:46:55 CreateRole tla-lag 409
+   1 21:47:05 GetRole tla-lag HIDDEN 9s more
+   1 21:47:05 CreateRole tla-lag 409
+   1 21:47:26 GetRole tla-lag 200
+   1 21:47:26 ListAttachedRolePolicies tla-lag 200
+   1 21:47:26 ListRolePolicies tla-lag 200
+   1 21:47:26 ListRoleTags tla-lag 200

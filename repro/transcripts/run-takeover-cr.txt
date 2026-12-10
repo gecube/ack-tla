@@ -1,0 +1,99 @@
+
+== 21:44:38 CreateRole for tla-twin from namespace tla-a fails with a connection reset
+role.iam.services.k8s.aws/tla-twin created
+finalizers=['finalizers.iam.services.k8s.aws/Role'] arn=None
+  ACK.Recoverable=True operation error IAM: CreateRole, exceeded maximum number of attempts, 3, https response error StatusCode: 0, RequestID: , request send failed, Post "http://127.
+  ACK.ResourceSynced=Unknown Unable to determine if desired resource state matches latest observed state
+  Ready=False operation error IAM: CreateRole, exceeded maximum number of attempts, 3, https response error StatusCode: 0, RequestID: , request send failed, Post "http://127.
+ aws: [ERROR]: An error occurred (NoSuchEntity) when calling the GetRole operation: Role tla-twin not found 
+
+== 21:44:50 CR tla-b/tla-twin with the same role name
+role.iam.services.k8s.aws/tla-twin created
+tla-a:
+finalizers=['finalizers.iam.services.k8s.aws/Role'] arn=arn:aws:iam::123456789012:role/tla-twin
+  ACK.LateInitialized=True Late initialization successful
+  ACK.ResourceSynced=True Resource synced successfully
+  Ready=True Resource synced successfully
+tla-b:
+finalizers=['finalizers.iam.services.k8s.aws/Role'] arn=arn:aws:iam::123456789012:role/tla-twin
+  ACK.LateInitialized=True Late initialization successful
+  ACK.ResourceSynced=True Resource synced successfully
+  Ready=True Resource synced successfully
+{ "Arn": "arn:aws:iam::123456789012:role/tla-twin", "Description": "from CR tla-a", "MaxSessionDuration": 7200, "Tags": [ { "Key": "services.k8s.aws/controller-version", "Value": "iam-unknown" }, { "Key": "owner", "Value": "tla-a" }, { "Key": "services.k8s.aws/namespace", "Value": "tla-a" } ] } 
+
+== 21:45:23 delete CR tla-a/tla-twin
+role.iam.services.k8s.aws "tla-twin" deleted
+ aws: [ERROR]: An error occurred (NoSuchEntity) when calling the GetRole operation: Role tla-twin not found 
+tla-b:
+finalizers=['finalizers.iam.services.k8s.aws/Role'] arn=arn:aws:iam::123456789012:role/tla-twin
+  ACK.LateInitialized=True Late initialization successful
+  ACK.ResourceSynced=True Resource synced successfully
+  Ready=True Resource synced successfully
+ aws: [ERROR]: An error occurred (NoSuchEntity) when calling the GetRole operation: Role tla-twin not found 
+
+== 21:45:38 AWS calls for tla-twin (proxy log)
+   1 21:44:39 GetRole tla-twin 404
+   3 21:44:39 CreateRole tla-twin DROP
+   1 21:44:39 GetRole tla-twin 404
+   3 21:44:39 CreateRole tla-twin DROP
+   1 21:44:39 GetRole tla-twin 404
+   3 21:44:39 CreateRole tla-twin DROP
+   1 21:44:39 GetRole tla-twin 404
+   3 21:44:39 CreateRole tla-twin DROP
+   1 21:44:39 GetRole tla-twin 404
+   3 21:44:39 CreateRole tla-twin DROP
+   1 21:44:39 GetRole tla-twin 404
+   1 21:44:39 CreateRole tla-twin DROP
+   2 21:44:40 CreateRole tla-twin DROP
+   1 21:44:40 GetRole tla-twin 404
+   3 21:44:40 CreateRole tla-twin DROP
+   1 21:44:40 GetRole tla-twin 404
+   3 21:44:40 CreateRole tla-twin DROP
+   1 21:44:41 GetRole tla-twin 404
+   3 21:44:41 CreateRole tla-twin DROP
+   1 21:44:42 GetRole tla-twin 404
+   3 21:44:42 CreateRole tla-twin DROP
+   1 21:44:45 GetRole tla-twin 404
+   3 21:44:45 CreateRole tla-twin DROP
+   1 21:44:50 GetRole tla-twin 404
+   1 21:44:50 CreateRole tla-twin 200
+   1 21:44:50 GetRole tla-twin 200
+   1 21:44:50 ListAttachedRolePolicies tla-twin 200
+   1 21:44:50 ListRolePolicies tla-twin 200
+   1 21:44:50 ListRoleTags tla-twin 200
+   1 21:44:50 UpdateRole tla-twin 200
+   1 21:44:50 GetRole tla-twin 200
+   1 21:44:50 ListAttachedRolePolicies tla-twin 200
+   1 21:44:50 ListRolePolicies tla-twin 200
+   1 21:44:50 ListRoleTags tla-twin 200
+   1 21:44:50 GetRole tla-twin 200
+   1 21:44:50 ListAttachedRolePolicies tla-twin 200
+   1 21:44:50 ListRolePolicies tla-twin 200
+   1 21:44:50 ListRoleTags tla-twin 200
+   1 21:44:50 GetRole tla-twin 200
+   1 21:44:50 ListAttachedRolePolicies tla-twin 200
+   1 21:44:50 ListRolePolicies tla-twin 200
+   1 21:44:50 ListRoleTags tla-twin 200
+   1 21:44:50 GetRole tla-twin 200
+   1 21:44:50 ListAttachedRolePolicies tla-twin 200
+   1 21:44:50 ListRolePolicies tla-twin 200
+   1 21:44:50 ListRoleTags tla-twin 200
+   1 21:44:50 TagRole tla-twin 200
+   1 21:44:50 UpdateRole tla-twin 200
+   1 21:44:50 GetRole tla-twin 200
+   1 21:44:50 ListAttachedRolePolicies tla-twin 200
+   1 21:44:50 ListRolePolicies tla-twin 200
+   1 21:44:50 ListRoleTags tla-twin 200
+   1 21:44:50 GetRole tla-twin 200
+   1 21:44:50 ListAttachedRolePolicies tla-twin 200
+   1 21:44:50 ListRolePolicies tla-twin 200
+   1 21:44:50 ListRoleTags tla-twin 200
+   1 21:44:50 GetRole tla-twin 200
+   1 21:44:50 ListAttachedRolePolicies tla-twin 200
+   1 21:44:50 ListRolePolicies tla-twin 200
+   1 21:44:50 ListRoleTags tla-twin 200
+   1 21:45:23 GetRole tla-twin 200
+   1 21:45:23 ListAttachedRolePolicies tla-twin 200
+   1 21:45:23 ListRolePolicies tla-twin 200
+   1 21:45:23 ListRoleTags tla-twin 200
+   1 21:45:23 DeleteRole tla-twin 200

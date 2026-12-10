@@ -1,0 +1,36 @@
+
+== 21:49:49 GetRole does not see tla-lag for 2 s after CreateRole; no other fault
+role.iam.services.k8s.aws/tla-lag created
+finalizers=None arn=arn:aws:iam::123456789012:role/tla-lag
+  ACK.Terminal=True Resource already exists
+  ACK.ResourceSynced=False Resource not synced
+  Ready=False Resource already exists
+{ "Arn": "arn:aws:iam::123456789012:role/tla-lag", "Description": "from CR tla-a", "MaxSessionDuration": 7200, "Tags": [ { "Key": "owner", "Value": "tla-a" }, { "Key": "services.k8s.aws/controller-version", "Value": "iam-unknown" }, { "Key": "services.k8s.aws/namespace", "Value": "tla-a" } ] } 
+
+== 21:50:09 delete CR tla-a/tla-lag
+role.iam.services.k8s.aws "tla-lag" deleted
+{ "Arn": "arn:aws:iam::123456789012:role/tla-lag", "Description": "from CR tla-a", "MaxSessionDuration": 7200, "Tags": [ { "Key": "owner", "Value": "tla-a" }, { "Key": "services.k8s.aws/controller-version", "Value": "iam-unknown" }, { "Key": "services.k8s.aws/namespace", "Value": "tla-a" } ] } 
+
+== 21:50:10 AWS calls for tla-lag (proxy log)
+   1 21:49:49 GetRole tla-lag 404
+   1 21:49:49 CreateRole tla-lag 200
+   1 21:49:49 GetRole tla-lag HIDDEN 2s more
+   1 21:49:49 CreateRole tla-lag 409
+   1 21:49:49 GetRole tla-lag HIDDEN 2s more
+   1 21:49:49 CreateRole tla-lag 409
+   1 21:49:50 GetRole tla-lag HIDDEN 2s more
+   1 21:49:50 CreateRole tla-lag 409
+   1 21:49:50 GetRole tla-lag HIDDEN 2s more
+   1 21:49:50 CreateRole tla-lag 409
+   1 21:49:50 GetRole tla-lag HIDDEN 2s more
+   1 21:49:50 CreateRole tla-lag 409
+   1 21:49:50 GetRole tla-lag HIDDEN 2s more
+   1 21:49:50 CreateRole tla-lag 409
+   1 21:49:50 GetRole tla-lag HIDDEN 1s more
+   1 21:49:50 CreateRole tla-lag 409
+   1 21:49:51 GetRole tla-lag HIDDEN 0s more
+   1 21:49:51 CreateRole tla-lag 409
+   1 21:49:52 GetRole tla-lag 200
+   1 21:49:52 ListAttachedRolePolicies tla-lag 200
+   1 21:49:52 ListRolePolicies tla-lag 200
+   1 21:49:52 ListRoleTags tla-lag 200

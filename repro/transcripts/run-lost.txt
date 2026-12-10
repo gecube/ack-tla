@@ -1,0 +1,21 @@
+
+== 21:47:42 the response to the first CreateRole for tla-lost is lost (the role is created)
+role.iam.services.k8s.aws/tla-lost created
+finalizers=None arn=arn:aws:iam::123456789012:role/tla-lost
+  ACK.Terminal=True Resource already exists
+  ACK.ResourceSynced=False Resource not synced
+  Ready=False Resource already exists
+{ "Arn": "arn:aws:iam::123456789012:role/tla-lost", "Description": "from CR tla-a", "MaxSessionDuration": 7200, "Tags": [ { "Key": "owner", "Value": "tla-a" }, { "Key": "services.k8s.aws/controller-version", "Value": "iam-unknown" }, { "Key": "services.k8s.aws/namespace", "Value": "tla-a" } ] } 
+
+== 21:48:03 delete CR tla-a/tla-lost
+role.iam.services.k8s.aws "tla-lost" deleted
+{ "Arn": "arn:aws:iam::123456789012:role/tla-lost", "Description": "from CR tla-a", "MaxSessionDuration": 7200, "Tags": [ { "Key": "owner", "Value": "tla-a" }, { "Key": "services.k8s.aws/controller-version", "Value": "iam-unknown" }, { "Key": "services.k8s.aws/namespace", "Value": "tla-a" } ] } 
+
+== 21:48:04 AWS calls for tla-lost (proxy log)
+   1 21:47:42 GetRole tla-lost 404
+   1 21:47:42 CreateRole tla-lost 200 LOST RESPONSE
+   1 21:47:42 CreateRole tla-lost 409
+   1 21:47:42 GetRole tla-lost 200
+   1 21:47:42 ListAttachedRolePolicies tla-lost 200
+   1 21:47:42 ListRolePolicies tla-lost 200
+   1 21:47:42 ListRoleTags tla-lost 200
