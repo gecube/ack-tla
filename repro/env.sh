@@ -56,7 +56,7 @@ until_ok() {
 
 start_controller() { # LOG
   "$BIN" --aws-region us-east-1 --aws-endpoint-url $PROXY --aws-identity-endpoint-url $PROXY \
-    --allow-unsafe-aws-endpoint-urls --reconcile-resources Role,User --log-level debug \
+    --allow-unsafe-aws-endpoint-urls --reconcile-resources ${RECONCILE:-Role,User} --log-level debug \
     --enable-development-logging \
     --metrics-addr 127.0.0.1:18080 --healthz-addr 127.0.0.1:18081 \
     --webhook-server-addr 127.0.0.1:19433 > "$1" 2>&1 &

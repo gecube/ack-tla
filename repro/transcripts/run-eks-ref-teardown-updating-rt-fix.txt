@@ -1,0 +1,26 @@
+
+== 22:34:57 Cluster tla-cluster, and Nodegroup tla-ng with clusterRef to it
+cluster.eks.services.k8s.aws/tla-cluster created
+nodegroup.eks.services.k8s.aws/tla-ng created
+KIND        NAME          FINALIZERS                                    SYNCED   REFS     AWS_STATUS
+Cluster     tla-cluster   [finalizers.eks.services.k8s.aws/Cluster]     True     <none>   ACTIVE
+Nodegroup   tla-ng        [finalizers.eks.services.k8s.aws/Nodegroup]   True     True     ACTIVE
+  AWS nodegroups of tla-cluster: tla-ng
+
+== 22:34:59 DescribeCluster reports UPDATING; a spec change starts a reconcile
+
+== 22:35:00 delete both CRs during the update (a teardown); then the update ends
+nodegroup.eks.services.k8s.aws "tla-ng" deleted
+cluster.eks.services.k8s.aws "tla-cluster" deleted
+KIND        NAME          FINALIZERS                                    SYNCED   REFS      AWS_STATUS
+Cluster     tla-cluster   [finalizers.eks.services.k8s.aws/Cluster]     False    <none>    ACTIVE
+Nodegroup   tla-ng        [finalizers.eks.services.k8s.aws/Nodegroup]   True     Unknown   ACTIVE
+  AWS nodegroups of tla-cluster: tla-ng
+Cluster: ACK.ResourceSynced=False  ; ACK.Recoverable=True cluster is still in use, cannot be deleted ; Ready=False cluster in 'UPDATING' state, cannot be modified until 'ACTIVE' ACK.Recoverable;
+Nodegroup: ACK.ReferencesResolved=Unknown Reference resolution failed the referenced resource is not synced yet. resource:Cluster, namespace:tla-a, name:tla-cluster; ACK.ResourceSynced=True  ; Ready=True  ;
+  AWS cluster: ACTIVE
+
+== 22:36:06 AWS calls (proxy log, GET of the cluster left out)
+   1 22:34:58 GET /clusters/tla-cluster  404
+   1 22:34:58 GET /clusters/tla-cluster/node-groups/tla-ng  404
+   2 22:34:58 GET /clusters/tla-cluster/node-groups/tla-ng  200

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A proxy between an ACK controller and moto that injects the faults of
-the model into AWS query-protocol calls (IAM, STS).
+the model into AWS calls.
 
     python3 proxy.py LISTEN_PORT MOTO_URL RULES_JSON
 
@@ -17,13 +17,23 @@ lose: send the call to moto, then close the connection instead of
   answering (the call happened, the response is lost).
 hide: after a successful `action`, answer `read` for the same `key` with
   NoSuchEntity for `seconds` (an eventually consistent read).
-match: a substring of the form-encoded request body; times: how many
-  calls a rule applies to (default: all).
+rewrite: in the response to `action`, replace the regular expression `re`
+  with `to`, e.g. a status the service would report:
+    {"rewrite": [{"action": "GET /clusters/c1",
+                  "re": "\"status\": *\"ACTIVE\"", "to": "\"status\": \"UPDATING\""}]}
+  Or, with "merge" instead of "re" and "to", merge a JSON object into a
+  JSON response, e.g. fields the service returns and moto does not:
+    {"action": "GET /clusters/c1", "merge": {"cluster": {"deletionProtection": false}}}
+action: the Action of a query-protocol call (IAM, STS), or "METHOD /path"
+  for a REST call (EKS, Lambda, ...).
+match: a substring of the request body; times: how many calls a rule
+  applies to (default: all).
 Every call is logged on stdout, one line each.
 """
 import http.server
 import json
 import os
+import re
 import socket
 import struct
 import sys
@@ -68,6 +78,12 @@ def applies(kind, action, body):
     return False
 
 
+def merge(a, b):
+    for k, v in b.items():
+        a[k] = merge(a.get(k) or {}, v) if isinstance(v, dict) else v
+    return a
+
+
 def log(*a):
     print(time.strftime("%H:%M:%S"), *a, flush=True)
 
@@ -84,11 +100,11 @@ class H(http.server.BaseHTTPRequestHandler):
         self.close_connection = True
         self.connection.close()
 
-    def do_POST(self):
+    def handle_any(self):
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         text = body.decode("utf-8", "replace")
         form = urllib.parse.parse_qs(text)
-        action = form.get("Action", ["?"])[0]
+        action = form.get("Action", [None])[0] or "%s %s" % (self.command, self.path.split("?")[0])
         name = next((form[k][0] for k in ("RoleName", "UserName", "PolicyName", "GroupName") if k in form), "")
         with lock:
             r = rules()
@@ -109,7 +125,7 @@ class H(http.server.BaseHTTPRequestHandler):
                     self.end_headers()
                     self.wfile.write(data)
                     return
-        req = urllib.request.Request(MOTO + self.path, data=body, method="POST")
+        req = urllib.request.Request(MOTO + self.path, data=body if body else None, method=self.command)
         for k, v in self.headers.items():
             if k.lower() not in ("host", "content-length", "connection"):
                 req.add_header(k, v)
@@ -118,6 +134,16 @@ class H(http.server.BaseHTTPRequestHandler):
             status, headers, data = resp.status, resp.headers, resp.read()
         except urllib.error.HTTPError as e:
             status, headers, data = e.code, e.headers, e.read()
+        for rw in rules().get("rewrite", []):
+            if rw["action"] == action and status == 200:
+                if "merge" in rw:
+                    new = json.dumps(merge(json.loads(data), rw["merge"])).encode()
+                    data = new
+                    continue
+                new = re.sub(rw["re"].encode(), rw["to"].encode(), data)
+                if new != data:
+                    action += " REWRITTEN"
+                data = new
         with lock:
             if hide and action == hide["action"] and status == 200:
                 key = form.get(hide["key"], [""])[0]
@@ -133,6 +159,9 @@ class H(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
+
+
+    do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = handle_any
 
 
 http.server.ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()

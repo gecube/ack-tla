@@ -1,0 +1,29 @@
+
+== 22:26:54 Cluster tla-cluster, and Nodegroup tla-ng with clusterRef to it
+cluster.eks.services.k8s.aws/tla-cluster created
+nodegroup.eks.services.k8s.aws/tla-ng created
+KIND        NAME          FINALIZERS                                    SYNCED   REFS     AWS_STATUS
+Cluster     tla-cluster   [finalizers.eks.services.k8s.aws/Cluster]     True     <none>   ACTIVE
+Nodegroup   tla-ng        [finalizers.eks.services.k8s.aws/Nodegroup]   True     True     ACTIVE
+  AWS nodegroups of tla-cluster: tla-ng
+
+== 22:26:56 DescribeCluster reports UPDATING, as during a version upgrade; a spec change starts a reconcile
+KIND        NAME          FINALIZERS                                    SYNCED   REFS     AWS_STATUS
+Cluster     tla-cluster   [finalizers.eks.services.k8s.aws/Cluster]     False    <none>   UPDATING
+Nodegroup   tla-ng        [finalizers.eks.services.k8s.aws/Nodegroup]   True     True     ACTIVE
+  AWS nodegroups of tla-cluster: tla-ng
+
+== 22:26:57 delete the Nodegroup CR while the cluster is UPDATING
+nodegroup.eks.services.k8s.aws "tla-ng" deleted
+KIND      NAME          FINALIZERS                                  SYNCED   REFS     AWS_STATUS
+Cluster   tla-cluster   [finalizers.eks.services.k8s.aws/Cluster]   False    <none>   UPDATING
+  AWS nodegroups of tla-cluster: tla-ng
+
+== 22:27:08 the update ends: DescribeCluster reports ACTIVE again
+KIND      NAME          FINALIZERS                                  SYNCED   REFS     AWS_STATUS
+Cluster   tla-cluster   [finalizers.eks.services.k8s.aws/Cluster]   False    <none>   UPDATING
+  AWS nodegroups of tla-cluster: tla-ng
+
+== 22:27:09 AWS calls for the nodegroup (proxy log)
+   1 22:26:54 GET /clusters/tla-cluster/node-groups/tla-ng  404
+   2 22:26:54 GET /clusters/tla-cluster/node-groups/tla-ng  200

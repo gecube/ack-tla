@@ -2,7 +2,9 @@
 # Runs the model's counterexamples against iam-controller (Role, class
 # "name") on kind + moto, with proxy.py injecting the faults.
 #
-#   ./scenarios.sh SCENARIO...  (control takeover-foreign takeover-cr lag user-lag lost)
+#   ./scenarios.sh SCENARIO...  (control takeover-foreign takeover-cr lag user-lag lost
+#                                eks-ref-control eks-ref-updating eks-ref-retain eks-ref-together
+#                                eks-ref-cluster-first eks-ref-teardown-updating)
 #   LAG=2 ./scenarios.sh lag    (seconds a new resource stays invisible)
 #   BIN=bin/iam-controller-v1.13.1 ./scenarios.sh ...
 set -u
@@ -161,5 +163,143 @@ lost() {
   end $n
   clean $n tla-a
 }
+
+
+# eks: a Nodegroup that names its cluster through clusterRef. On delete the
+# runtime ignores a reference it cannot resolve (reconciler.go:606), and
+# Nodegroup's ReadOne needs the cluster name.
+EKS_BIN=${EKS_BIN:-$R/bin/eks-controller-rt-24a9ee0}
+
+# Fields EKS returns and moto 5.2.6 does not. Without them the Cluster's
+# late initialization never completes and the CR never becomes Synced.
+EKS_FIELDS='{"action":"GET /clusters/tla-cluster","merge":{"cluster":{"deletionProtection":false,"controlPlaneScalingConfig":{"tier":"standard"},"resourcesVpcConfig":{"controlPlaneEgressMode":"AWS_MANAGED"}}}}'
+
+eks_apply() { # CLUSTER_ANNOTATIONS
+  kubectl create ns tla-a --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+  kubectl apply -f - <<EOF2
+apiVersion: eks.services.k8s.aws/v1alpha1
+kind: Cluster
+metadata: {name: tla-cluster, namespace: tla-a, annotations: {$1}}
+spec:
+  name: tla-cluster
+  roleARN: arn:aws:iam::123456789012:role/tla-eks
+  resourcesVPCConfig: {subnetIDs: [subnet-0a, subnet-0b]}
+---
+apiVersion: eks.services.k8s.aws/v1alpha1
+kind: Nodegroup
+metadata: {name: tla-ng, namespace: tla-a}
+spec:
+  name: tla-ng
+  clusterRef: {from: {name: tla-cluster}}
+  nodeRole: arn:aws:iam::123456789012:role/tla-node
+  subnets: [subnet-0a]
+  scalingConfig: {minSize: 1, maxSize: 3, desiredSize: 2}
+EOF2
+}
+
+eks_state() {
+  kubectl -n tla-a get clusters.eks.services.k8s.aws,nodegroups.eks.services.k8s.aws \
+    -o custom-columns='KIND:.kind,NAME:.metadata.name,FINALIZERS:.metadata.finalizers,SYNCED:.status.conditions[?(@.type=="ACK.ResourceSynced")].status,REFS:.status.conditions[?(@.type=="ACK.ReferencesResolved")].status,AWS_STATUS:.status.status' 2>&1
+  echo "  AWS nodegroups of tla-cluster: $(aws --endpoint-url $MOTO eks list-nodegroups --cluster-name tla-cluster --query nodegroups --output text 2>&1 | head -1)"
+}
+
+eks_clean() {
+  for k in nodegroups clusters; do
+    for o in $(kubectl -n tla-a get $k.eks.services.k8s.aws -o name 2>/dev/null); do
+      kubectl -n tla-a patch $o --type=merge -p '{"metadata":{"finalizers":null}}' >/dev/null 2>&1
+    done
+  done
+  kubectl delete ns tla-a --ignore-not-found --wait=true >/dev/null 2>&1
+  aws --endpoint-url $MOTO eks delete-nodegroup --cluster-name tla-cluster --nodegroup-name tla-ng >/dev/null 2>&1
+  aws --endpoint-url $MOTO eks delete-cluster --name tla-cluster >/dev/null 2>&1
+  rules '{}'
+}
+
+eks_ref() { # MODE: control | updating | retain | together | cluster-first | teardown-updating
+  local BIN=$EKS_BIN RECONCILE=Cluster,Nodegroup mode=$1
+  eks_clean
+  begin eks-ref-$mode
+  rules "{\"rewrite\":[$EKS_FIELDS]}"
+  say "Cluster tla-cluster, and Nodegroup tla-ng with clusterRef to it"
+  if [ $mode = retain ]; then eks_apply 'services.k8s.aws/deletion-policy: retain'; else eks_apply ''; fi
+  until_ok "kubectl -n tla-a get nodegroups.eks.services.k8s.aws tla-ng -o jsonpath='{.status.conditions[?(@.type==\"ACK.ResourceSynced\")].status}' | grep -q True" 120
+  eks_state
+  case $mode in
+  updating)
+    say "DescribeCluster reports UPDATING, as during a version upgrade; a spec change starts a reconcile"
+    rules "{\"rewrite\":[$EKS_FIELDS,{\"action\":\"GET /clusters/tla-cluster\",\"merge\":{\"cluster\":{\"status\":\"UPDATING\"}}}]}"
+    kubectl -n tla-a patch clusters.eks.services.k8s.aws tla-cluster --type=merge -p '{"spec":{"tags":{"tla":"1"}}}' >/dev/null
+    until_ok "kubectl -n tla-a get clusters.eks.services.k8s.aws tla-cluster -o jsonpath='{.status.conditions[?(@.type==\"ACK.ResourceSynced\")].status}' | grep -q False" 60
+    eks_state
+    say "delete the Nodegroup CR while the cluster is UPDATING"
+    kubectl -n tla-a delete nodegroups.eks.services.k8s.aws tla-ng --wait=false
+    sleep 10
+    eks_state
+    kubectl -n tla-a get nodegroups.eks.services.k8s.aws tla-ng -o jsonpath='{range .status.conditions[*]}  {.type}={.status} {.message} {.reason}{"\n"}{end}' 2>/dev/null
+    say "the update ends: DescribeCluster reports ACTIVE again"
+    rules "{\"rewrite\":[$EKS_FIELDS]}"
+    until_ok "! kubectl -n tla-a get nodegroups.eks.services.k8s.aws tla-ng" 180
+    eks_state
+    say "AWS calls for the nodegroup (proxy log)"
+    tail -n +$((MARK+1)) $R/out/proxy.log | grep -E 'tla-ng' | uniq -c | tail -12
+    stop_controller
+    eks_clean
+    return ;;
+  teardown-updating)
+    say "DescribeCluster reports UPDATING; a spec change starts a reconcile"
+    rules "{\"rewrite\":[$EKS_FIELDS,{\"action\":\"GET /clusters/tla-cluster\",\"merge\":{\"cluster\":{\"status\":\"UPDATING\"}}}]}"
+    kubectl -n tla-a patch clusters.eks.services.k8s.aws tla-cluster --type=merge -p '{"spec":{"tags":{"tla":"1"}}}' >/dev/null
+    until_ok "kubectl -n tla-a get clusters.eks.services.k8s.aws tla-cluster -o jsonpath='{.status.conditions[?(@.type==\"ACK.ResourceSynced\")].status}' | grep -q False" 60
+    say "delete both CRs during the update (a teardown); then the update ends"
+    kubectl -n tla-a delete nodegroups.eks.services.k8s.aws,clusters.eks.services.k8s.aws --all --wait=false
+    sleep 5
+    rules "{\"rewrite\":[$EKS_FIELDS]}"
+    sleep 60
+    eks_state
+    for k in clusters nodegroups; do kubectl -n tla-a get $k.eks.services.k8s.aws -o jsonpath='{range .items[*]}{.kind}:{range .status.conditions[*]} {.type}={.status} {.message} {.reason};{end}{"\n"}{end}' 2>/dev/null; done
+    echo "  AWS cluster: $(aws --endpoint-url $MOTO eks describe-cluster --name tla-cluster --query cluster.status --output text 2>&1 | head -1)"
+    say "AWS calls (proxy log, GET of the cluster left out)"
+    tail -n +$((MARK+1)) $R/out/proxy.log | grep -E 'tla-ng|clusters/tla-cluster( |$)' | grep -v 'GET /clusters/tla-cluster  200$' | uniq -c | tail -12
+    stop_controller
+    eks_clean
+    return ;;
+  cluster-first)
+    say "delete the Cluster CR first; its delete waits while the cluster has nodegroups"
+    kubectl -n tla-a delete clusters.eks.services.k8s.aws tla-cluster --wait=false
+    sleep 8
+    eks_state
+    kubectl -n tla-a get clusters.eks.services.k8s.aws tla-cluster -o jsonpath='{range .status.conditions[*]}  {.type}={.status} {.message}{"\n"}{end}'
+    ;;
+  together)
+    say "delete both CRs at once, as a namespace deletion or a GitOps prune does"
+    kubectl -n tla-a delete nodegroups.eks.services.k8s.aws,clusters.eks.services.k8s.aws --all --wait=false
+    sleep 30
+    eks_state
+    echo "  AWS cluster: $(aws --endpoint-url $MOTO eks describe-cluster --name tla-cluster --query cluster.status --output text 2>&1 | head -1)"
+    say "AWS calls (proxy log)"
+    tail -n +$((MARK+1)) $R/out/proxy.log | grep -E 'tla-ng|clusters/tla-cluster( |$)' | uniq -c | tail -25
+    stop_controller
+    eks_clean
+    return ;;
+  retain)
+    say "delete the Cluster CR (deletion policy retain: the cluster stays in AWS)"
+    kubectl -n tla-a delete clusters.eks.services.k8s.aws tla-cluster --wait=true --timeout=60s
+    eks_state ;;
+  esac
+  say "delete the Nodegroup CR"
+  kubectl -n tla-a delete nodegroups.eks.services.k8s.aws tla-ng --wait=true --timeout=60s
+  sleep 3
+  eks_state
+  say "AWS calls for the nodegroup and the cluster (proxy log)"
+  tail -n +$((MARK+1)) $R/out/proxy.log | grep -E 'tla-ng|clusters/tla-cluster( |$)' | grep -v '^.* GET /clusters/tla-cluster 200$' | uniq -c | tail -25
+  stop_controller
+  eks_clean
+}
+eks_ref_control() { eks_ref control; }
+eks_ref_updating() { eks_ref updating; }
+eks_ref_retain() { eks_ref retain; }
+eks_ref_together() { eks_ref together; }
+eks_ref_cluster_first() { eks_ref cluster-first; }
+eks_ref_teardown_updating() { eks_ref teardown-updating; }
 
 for s in "$@"; do "${s//-/_}"; done

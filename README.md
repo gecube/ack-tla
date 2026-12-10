@@ -164,6 +164,18 @@ runtime `24a9ee0`. The transcripts are in `repro/transcripts/`.
 | `lag`, 2 s, Role | not in the model (below) | The same as 15 s: `ACK.Terminal` after 2 s of lag, the role is left behind. |
 | `lost`: the response to the first CreateRole is lost | `lost` | The Go SDK sends CreateRole again (a reset after the request was sent is retried), it gets 409, and the finalizer is removed (#3118). So a lost response is the model's `sdk-retry` unless the retries run out. |
 
+References (eks-controller, `Cluster` and a `Nodegroup` with `clusterRef`;
+the proxy adds the cluster fields moto 5.2.6 does not return, and can report
+the cluster as `UPDATING`):
+
+| Scenario | main | runtime fix |
+|---|---|---|
+| `eks-ref-control`: delete the Nodegroup CR | DeleteNodegroup | the same |
+| `eks-ref-updating`: delete it while the cluster is `UPDATING` | no AWS call, the CR is gone, the nodegroup stays; still there after the update ends | the CR waits with `ACK.ReferencesResolved=Unknown`; deleted once the cluster is `ACTIVE` |
+| `eks-ref-retain`: delete the Cluster CR with policy `retain`, then the Nodegroup CR | the nodegroup stays | the same |
+| `eks-ref-together`, `eks-ref-cluster-first`: delete both | both deleted (the Cluster CR stays `Synced=True` while it waits for the nodegroup) | the same |
+| `eks-ref-teardown-updating`: delete both while the cluster is `UPDATING` | the nodegroup stays, the Cluster CR waits for it for good | both CRs wait for each other |
+
 What the model missed: the Create hook of iam Role returns a requeue on
 success (`templates/hooks/role/sdk_create_post_set_output.go.tpl`), so
 `createResource` returns before the ReadOne retry after Create, and the
@@ -215,6 +227,32 @@ show for iam Role; the other three resources were not measured.
    retry with no token at all (`gen/none`), and two Pods.
 4. **No-recreate (#3147)** is what stops the second resource after a
    rename; tags do not (`rename` rows). It does not help the other faults.
+
+5. **Deleting a CR whose ReadOne needs a field that a reference fills
+   leaves its AWS resource behind when the referenced CR is not synced or
+   is gone.** `reconcile` resolves references before `deleteResource` and
+   ignores the error (`reconciler.go:606`). The generated resolver fails
+   while the referenced CR is not `Synced` or is `Terminal`, the field stays
+   unset, the generated ReadOne returns NotFound without calling AWS, and
+   the finalizer is removed. 42 resources in 16 controllers read such a
+   field (`set/refs.md`), 7 of them in eks-controller: a Nodegroup with
+   `clusterRef` deleted while its cluster is being upgraded (the Cluster CR
+   is `Synced=False` while EKS reports `UPDATING`) is gone from Kubernetes
+   and keeps running in AWS. Reproduced with eks-controller v1.28.1 and on
+   runtime `24a9ee0` (below). `AckReferences.tla` models the parent and the
+   child and compares fixes (`./check-refs.sh`):
+
+   | Delete path gets the field | Nodegroup (cluster waits for it) | Parent CR deleted, retain | Cascade, runtime#229 |
+   |---|---|---|---|
+   | main | leak | leak | leak |
+   | wait while the referenced CR exists but does not resolve (runtime branch `fix-delete-unresolved-references`) | deadlock: the cluster and its nodegroup deleted during an upgrade wait for each other | leak | ok |
+   | and, on delete, take the field from the referenced CR's spec whatever its conditions (code-generator) | ok | leak | ok |
+   | the value the last successful Sync resolved, kept on the child CR | ok | ok | ok |
+
+   The deadlock is not only in the model: the runtime sets conditions only
+   in `Sync` (`reconciler.go:655`), so a Cluster CR deleted while it is
+   `Synced=False` stays so. On main the same teardown leaks the nodegroup,
+   and the cluster's delete then waits for it for good.
 
 Checked and found nothing:
 
