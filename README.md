@@ -173,8 +173,11 @@ Role, elbv2 TargetGroup (with targets or attributes), route53 HostedZone
 (more than one VPC), dms ReplicationTask (when a start is requested).
 `set/classes.md` marks them `(requeue)`.
 
-The lag runs show what the controller does if reads lag. Whether IAM reads
-lag after CreateRole or CreateUser on AWS was not measured here.
+The lag runs show what the controller does if reads lag. IAM did not lag
+on a real AWS account: `repro/iam_lag.py` created 50 roles and 50 users,
+and the GetRole or GetUser sent right after each Create found every one of
+them (`repro/transcripts/iam-lag-*.txt`). So the `(requeue)` gap does not
+show for iam Role; the other three resources were not measured.
 
 ## Findings
 
@@ -190,7 +193,9 @@ lag after CreateRole or CreateUser on AWS was not measured here.
    updates it with this CR's spec (`failOnResourceUnmanaged` checks only
    the finalizer), and deleting the CR deletes it. Configs:
    `name_consistent_2-crs-crash_main_*`, `name_consistent_foreign-crash_main_*`.
-   Owner tags (#3143) close it. Reproduced with iam Role (below).
+   Owner tags (#3143) close it. Reproduced with iam Role (below), and
+   reported in #3149:
+   https://github.com/aws-controllers-k8s/community/issues/3149#issuecomment-7600314128
 2. **Owner tags alone do not stop duplicates when reads lag.** #3143
    measured that the Resource Groups Tagging API returns a new IAM policy
    only 4-13 s after it is created. Until then the lookup by tag after a
