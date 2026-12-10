@@ -259,6 +259,7 @@ show for iam Role; the other three resources were not measured.
    the spec) and merges them in on delete when the references do not
    resolve. A CR that has no annotation yet, because it has not been synced
    since the upgrade, waits while the referenced CR exists.
+   Reported in https://github.com/aws-controllers-k8s/community/issues/3237.
 
 Checked and found nothing:
 
